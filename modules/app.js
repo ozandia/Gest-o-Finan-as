@@ -69,6 +69,18 @@ function initApp() {
   });
 
   if (window.lucide) window.lucide.createIcons();
+
+  handlePwaShortcutAction();
+}
+
+// Atalhos do app instalado (pressionar e segurar o ícone): ?action=new-tx | voice
+function handlePwaShortcutAction() {
+  const params = new URLSearchParams(window.location.search);
+  const action = params.get('action');
+  if (!action) return;
+  history.replaceState(null, '', window.location.pathname);
+  if (action === 'new-tx') openNewTransactionModal();
+  else if (action === 'voice') document.getElementById('btn-voice-header')?.click();
 }
 
 function initAvatars() {

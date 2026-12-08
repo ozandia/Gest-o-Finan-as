@@ -7,7 +7,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Gestão Financeira • Família Martins</title>
-  <link rel="icon" type="image/jpeg" href="assets/logo_familia_martins.jpg?v=3">
+  <meta name="apple-mobile-web-app-title" content="Finanças">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Controle financeiro da Família Martins">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   
   <!-- Fontes Google: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2045,5 +2051,13 @@
 
   <!-- SCRIPTS MODULARES -->
   <script type="module" src="modules/app.js"></script>
+  <script>
+    // PWA: registra o Service Worker (app instalável e funcionando offline)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Service Worker não registrado:', err));
+      });
+    }
+  </script>
 </body>
 </html>
