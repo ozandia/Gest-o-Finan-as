@@ -755,6 +755,7 @@ ul {
   gap: 6px;
 }
 
+.kpi-grid.kpi-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpi-clickable { cursor: pointer; }
 .kpi-info-icon { width: 13px; height: 13px; vertical-align: -2px; opacity: 0.6; }
 .kpi-breakdown {
@@ -3281,4 +3282,9 @@ body.app-locked {
 
 .donut-chart-wrapper > :not(.donut-container) {
   align-self: stretch;
+}
+
+/* Painel com 3 KPIs: no celular o terceiro (Sobra) ocupa a linha inteira */
+@media (max-width: 768px) {
+  .kpi-grid.kpi-grid-3 > .kpi-card:last-child { grid-column: 1 / -1; }
 }
