@@ -3288,3 +3288,17 @@ body.app-locked {
 @media (max-width: 768px) {
   .kpi-grid.kpi-grid-3 > .kpi-card:last-child { grid-column: 1 / -1; }
 }
+
+/* Filtro de pessoa da Visão Geral */
+.dash-person-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dash-person-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.members-revenue-grid.single { grid-template-columns: 1fr; }

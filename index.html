@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=3.5">
+  <link rel="stylesheet" href="styles.css?v=3.6">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -264,6 +264,15 @@
 
         <!-- ==================== VIEW 1: DASHBOARD ==================== -->
         <section class="view-section active" id="view-dashboard">
+          <!-- Filtro de pessoa da Visão Geral -->
+          <div class="dash-person-bar">
+            <span class="dash-person-label">Ver:</span>
+            <div class="pill-segmented-control" id="dash-person-filter" role="group" aria-label="Ver lançamentos de">
+              <button type="button" class="pill-btn active" data-person="all">Ambas</button>
+              <button type="button" class="pill-btn" data-person="Ozi">Ozi</button>
+              <button type="button" class="pill-btn" data-person="Ju">Ju</button>
+            </div>
+          </div>
           <!-- Cards de Métricas Principais (KPIs) -->
           <div class="kpi-grid kpi-grid-3">
             <!-- Card 2: Receitas do Mês -->

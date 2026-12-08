@@ -77,6 +77,7 @@ function initApp() {
   if (window.lucide) window.lucide.createIcons();
 
   initSecuritySettings();
+  initDashPersonFilter();
   handlePwaShortcutAction();
 }
 
@@ -160,6 +161,39 @@ function stepPeriodMonth(delta) {
   refreshAllViews();
 }
 
+// ==========================================
+// Filtro de pessoa da Visão Geral: Ambas (tudo), Ozi ou Ju
+// ==========================================
+const DASH_PERSON_KEY = 'gestao_fin_dash_person_v1';
+let dashPerson = localStorage.getItem(DASH_PERSON_KEY) || 'all';
+
+function dashboardTxs() {
+  if (dashPerson === 'all') return appState.transactions;
+  return appState.transactions.filter(t => (t.person || 'Ambos') === dashPerson);
+}
+
+function applyDashPersonUI() {
+  document.querySelectorAll('#dash-person-filter .pill-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.person === dashPerson));
+  const ju = document.querySelector('.member-revenue-card.ju-card');
+  const ozi = document.querySelector('.member-revenue-card.ozi-card');
+  if (ju) ju.hidden = dashPerson === 'Ozi';
+  if (ozi) ozi.hidden = dashPerson === 'Ju';
+  document.querySelector('.members-revenue-grid')?.classList.toggle('single', dashPerson !== 'all');
+}
+
+function initDashPersonFilter() {
+  document.querySelectorAll('#dash-person-filter .pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dashPerson = btn.dataset.person;
+      localStorage.setItem(DASH_PERSON_KEY, dashPerson);
+      applyDashPersonUI();
+      refreshAllViews();
+    });
+  });
+  applyDashPersonUI();
+}
+
 /**
  * Atualiza todos os dados, componentes e gráficos da aplicação
  */
@@ -173,10 +207,10 @@ function refreshAllViews() {
   renderDashboardBudgets(appState);
 
   const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
-  const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
+  const periodTxs = filterTransactionsByPeriod(dashboardTxs(), globalPeriod);
 
-  // Gráficos
-  renderCashflowChart(appState.transactions, currentCashflowRange);
+  // Gráficos (respeitam o filtro de pessoa da Visão Geral)
+  renderCashflowChart(dashboardTxs(), currentCashflowRange);
   renderCategoryChart(periodTxs, appState.categories);
 
   // Views específicas
@@ -201,7 +235,7 @@ function refreshAllViews() {
  */
 function updateKPICards() {
   const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
-  const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
+  const periodTxs = filterTransactionsByPeriod(dashboardTxs(), globalPeriod);
 
   const sumBy = (type, status) => periodTxs
     .filter(t => t.type === type && (!status || t.status === status))
@@ -303,7 +337,7 @@ function renderDashboardRecentTxs() {
   const container = document.getElementById('dashboard-recent-txs');
   if (!container) return;
 
-  const sorted = [...appState.transactions]
+  const sorted = [...dashboardTxs()]
     .sort((a, b) => new Date(b.date) - new Date(a.date))
     .slice(0, 5);
 
@@ -576,7 +610,7 @@ function initNavigation() {
       document.querySelectorAll('#cashflow-granularity .pill-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       currentCashflowRange = btn.getAttribute('data-range');
-      renderCashflowChart(appState.transactions, currentCashflowRange);
+      renderCashflowChart(dashboardTxs(), currentCashflowRange);
     });
   });
 
@@ -1307,9 +1341,9 @@ function initThemeAndPrivacy() {
     localStorage.setItem('gestao_fin_theme_v2', next);
     
     // Atualizar gráficos para o novo contraste
-    renderCashflowChart(appState.transactions, currentCashflowRange);
+    renderCashflowChart(dashboardTxs(), currentCashflowRange);
     const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
-    renderCategoryChart(filterTransactionsByPeriod(appState.transactions, globalPeriod), appState.categories);
+    renderCategoryChart(filterTransactionsByPeriod(dashboardTxs(), globalPeriod), appState.categories);
   });
 
   const isPrivacyActive = localStorage.getItem('gestao_fin_privacy_v2') === 'true';
