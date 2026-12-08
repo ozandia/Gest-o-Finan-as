@@ -87,6 +87,8 @@ html, body {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  /* "clip" corta a rolagem lateral sem quebrar o topo fixo (position: sticky) */
+  overflow-x: clip;
 }
 
 body {
@@ -917,6 +919,22 @@ ul {
   position: relative;
   width: 100%;
   height: 280px;
+}
+
+/* Gráficos encolhem junto com a tela (o canvas não pode "segurar" a largura do cartão) */
+.charts-grid > *,
+.chart-card,
+.chart-container,
+.card-body {
+  min-width: 0;
+}
+
+.chart-container {
+  max-width: 100%;
+}
+
+.chart-container canvas {
+  max-width: 100%;
 }
 
 .pill-segmented-control {
@@ -2503,7 +2521,13 @@ ul {
 
   .top-header {
     padding: 0 16px !important;
-    height: 64px !important;
+    /* App instalado no iPhone: o topo começa abaixo do relógio/bateria */
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    height: calc(64px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  .sidebar {
+    padding-top: env(safe-area-inset-top, 0px);
   }
 
   /* "Lançar" e "Importar" ficam na barra inferior */
@@ -2513,7 +2537,7 @@ ul {
   }
 
   .charts-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .dashboard-bottom-grid {
@@ -2554,7 +2578,7 @@ ul {
     flex-wrap: wrap !important;
     height: auto !important;
     min-height: 58px;
-    padding-top: 8px !important;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important;
     padding-bottom: 8px !important;
     row-gap: 8px;
   }
@@ -3169,4 +3193,21 @@ body.app-locked {
 .security-devices-title {
   font-weight: 600;
   color: var(--text-muted);
+}
+
+/* Rosca de "Distribuição de Gastos" centralizada */
+.donut-chart-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.donut-chart-wrapper > * {
+  max-width: 100%;
+}
+
+.donut-chart-wrapper > :not(.donut-container) {
+  align-self: stretch;
 }
