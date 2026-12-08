@@ -10,7 +10,7 @@ import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
 import { renderGoalsView } from './goals.js';
-import { renderAccountsView, calculateAccountBalances, calculateAccountBreakdown } from './accounts.js';
+import { renderAccountsView, calculateAccountBalances } from './accounts.js';
 import { renderReportsView } from './reports.js';
 import { AVATARS } from './avatars.js';
 import { initSpreadsheetImport } from './import_spreadsheet.js';
@@ -77,7 +77,6 @@ function initApp() {
   if (window.lucide) window.lucide.createIcons();
 
   initSecuritySettings();
-  initBalanceBreakdownToggle();
   handlePwaShortcutAction();
 }
 
@@ -197,63 +196,12 @@ function refreshAllViews() {
   if (window.lucide) window.lucide.createIcons();
 }
 
-function renderBalanceBreakdown() {
-  const body = document.getElementById('kpi-balance-breakdown-body');
-  if (!body) return;
-  const rows = calculateAccountBreakdown(appState)
-    .filter(r => r.initial || r.income || r.expense || r.transfer);
-  if (!rows.length) {
-    body.innerHTML = '<p class="text-muted">Nenhuma conta com movimento. Cadastre o saldo inicial em Contas &amp; Cartões.</p>';
-    return;
-  }
-  const f = v => formatCurrency(v);
-  const tot = rows.reduce((a, r) => {
-    ['initial', 'income', 'expense', 'transfer', 'balance'].forEach(k => { a[k] = (a[k] || 0) + r[k]; });
-    return a;
-  }, {});
-  const line = (r, cls = '') => `
-    <div class="kb-row ${cls}">
-      <span class="kb-name">${escapeHtml(r.name)}</span>
-      <span>${f(r.initial)}</span>
-      <span class="text-success">+${f(r.income)}</span>
-      <span class="text-danger">−${f(r.expense)}</span>
-      <span>${r.transfer ? (r.transfer > 0 ? '+' : '') + f(r.transfer) : '—'}</span>
-      <strong>${f(r.balance)}</strong>
-    </div>`;
-  body.innerHTML = `
-    <div class="kb-row kb-head">
-      <span class="kb-name">Conta</span><span>Saldo inicial</span><span>Recebido</span><span>Pago</span><span>Transf.</span><span>Saldo</span>
-    </div>
-    ${rows.map(r => line(r)).join('')}
-    ${line({ ...tot, name: 'Total' }, 'kb-total')}`;
-}
-
-function escapeHtml(str) {
-  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-function initBalanceBreakdownToggle() {
-  const card = document.getElementById('kpi-balance-card');
-  const panel = document.getElementById('kpi-balance-breakdown');
-  if (!card || !panel) return;
-  const toggle = () => { panel.hidden = !panel.hidden; if (!panel.hidden) renderBalanceBreakdown(); };
-  card.addEventListener('click', toggle);
-  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
-}
-
 /**
  * Cálculo e Atualização dos KPIs do Dashboard + Receitas Discriminadas (Ju & Ozi)
  */
 function updateKPICards() {
   const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
   const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
-
-  // Saldo nas contas hoje: saldo inicial + recebido − pago (todas as datas)
-  const balances = calculateAccountBalances(appState);
-  const totalBalance = Object.values(balances).reduce((sum, b) => sum + b, 0);
-
-  const kpiTotalBalance = document.getElementById('kpi-total-balance');
-  if (kpiTotalBalance) kpiTotalBalance.textContent = formatCurrency(totalBalance);
 
   const sumBy = (type, status) => periodTxs
     .filter(t => t.type === type && (!status || t.status === status))
@@ -280,14 +228,6 @@ function updateKPICards() {
     ? `${formatCurrency(pendingExpense)} ainda a pagar`
     : (totalExpense > 0 ? 'tudo pago' : 'nenhum gasto lançado');
 
-  // Saldo previsto depois de receber e pagar tudo do mês
-  const afterEl = document.getElementById('kpi-balance-after');
-  if (afterEl) {
-    const after = totalBalance + pendingIncome - pendingExpense;
-    afterEl.textContent = formatCurrency(after);
-    afterEl.className = `money-value ${after >= 0 ? 'text-success' : 'text-danger'}`;
-  }
-
   // Sobra do mês = entradas − gastos
   const netSavings = totalIncome - totalExpense;
   const kpiNetSavings = document.getElementById('kpi-net-savings');
@@ -301,8 +241,6 @@ function updateKPICards() {
     else if (netSavings >= 0) rateEl.textContent = `${((netSavings / totalIncome) * 100).toFixed(0)}% das entradas sobrou`;
     else rateEl.textContent = 'gastou mais do que entrou';
   }
-
-  renderBalanceBreakdown();
 
   // ==========================================
   // DISCRIMINAÇÃO DAS RECEITAS: JU & OZI
