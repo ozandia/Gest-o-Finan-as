@@ -1,6 +1,6 @@
 # Gestão Financeira - Sistema Inteligente de Controle Pessoal 💰
 
-**Gestão Financeira** é uma aplicação web moderna, responsiva e completa para controle financeiro pessoal e empresarial, desenvolvida com foco em alta performance, privacidade total dos dados (armazenamento local) e design premium estilo fintech (Dark Mode & Light Mode).
+**Gestão Financeira** é uma aplicação web moderna, responsiva e completa para controle financeiro pessoal e empresarial, desenvolvida com foco em alta performance, dados salvos no aparelho e sincronizados na nuvem (Vercel Postgres) e design premium estilo fintech (Dark Mode & Light Mode).
 
 ---
 
@@ -48,19 +48,35 @@
    - Exportação e restauração de **Backup completo em arquivo JSON**.
    - Carregamento de dados de demonstração ou zeramento dos dados com 1 clique.
 
+8. **Lançamento por Voz**:
+   - Fale o gasto (ex.: "gastei 50 reais no mercado no Nubank") e o app preenche o lançamento.
+   - No iPhone, usa o ditado do teclado quando o navegador não libera o microfone.
+
+9. **Investimentos & Simulador de Liberdade**:
+   - Carteira por titular (Ozi, Ju ou Ambas) com aportes, resgates, rendimentos e atualização de saldo.
+   - Importação dos extratos da B3 (Movimentação e Posição), sem duplicar lançamentos.
+   - Renda passiva mensal (dividendos, JCP, rendimentos) e simulador de independência financeira.
+
+10. **App Instalável (PWA) & Nuvem**:
+    - Pode ser instalado na tela inicial do celular e funciona offline.
+    - Sincroniza entre aparelhos, enviando só o que mudou.
+
 ---
 
 ## 🚀 Como Executar Localmente
 
-Você pode iniciar o servidor local com o Node.js:
+O app está publicado na Vercel. Para rodar no seu computador (requer [Node.js](https://nodejs.org)):
 
 ```bash
-cd "C:\Users\Admin\.gemini\antigravity-ide\scratch\controle-financas"
-node server.js
+git clone https://github.com/ozandia/Gest-o-Finan-as.git
+cd Gest-o-Finan-as
+npm install
+npm run dev
 ```
 
-Em seguida, abra o seu navegador de preferência e acesse:
-👉 **[http://localhost:3000](http://localhost:3000)**
+Em seguida, abra o navegador em 👉 **[http://localhost:3000](http://localhost:3000)**
+
+> Localmente o app funciona em **Modo Local** (dados só no navegador). A sincronização na nuvem só funciona na Vercel, onde o banco Postgres está configurado.
 
 ---
 
