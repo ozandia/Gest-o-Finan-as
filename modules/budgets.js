@@ -12,7 +12,7 @@ export function calculateBudgetStats(state, periodOption = getSelectedPeriod()) 
   // Orçamento é mensal: usa o mês escolhido no topo (ou o mês atual para períodos maiores)
   const month = periodMonth(periodOption) || monthKey();
   const periodTxs = transactions.filter(t =>
-    t.type === 'expense' && t.status === 'paid' && (t.date || '').slice(0, 7) === month);
+    t.type === 'expense' && (t.date || '').slice(0, 7) === month);
 
   const spentPerCat = {};
   periodTxs.forEach(t => {

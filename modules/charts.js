@@ -148,8 +148,8 @@ export function renderCategoryChart(transactions, categories) {
     categoryChartInstance.destroy();
   }
 
-  // Filtrar apenas despesas pagas
-  const expenseTxs = transactions.filter(t => t.type === 'expense' && t.status === 'paid');
+  // Todas as despesas do período (pagas ou a pagar)
+  const expenseTxs = transactions.filter(t => t.type === 'expense');
   
   const catMap = {};
   categories.forEach(c => { catMap[c.id] = { ...c, total: 0 }; });
@@ -175,7 +175,7 @@ export function renderCategoryChart(transactions, categories) {
     legendContainer.innerHTML = `
       <div class="text-muted text-center" style="padding: 20px;">
         <i data-lucide="info" style="width: 24px; height: 24px; margin-bottom: 4px;"></i>
-        <p>Nenhuma despesa paga neste período.</p>
+        <p>Nenhuma despesa neste período.</p>
       </div>
     `;
     if (window.lucide) window.lucide.createIcons();

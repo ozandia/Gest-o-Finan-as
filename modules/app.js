@@ -10,7 +10,7 @@ import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
 import { renderGoalsView } from './goals.js';
-import { renderAccountsView, calculateAccountBalances } from './accounts.js';
+import { renderAccountsView, calculateAccountBalances, calculateAccountBreakdown } from './accounts.js';
 import { renderReportsView } from './reports.js';
 import { AVATARS } from './avatars.js';
 import { initSpreadsheetImport } from './import_spreadsheet.js';
@@ -77,6 +77,7 @@ function initApp() {
   if (window.lucide) window.lucide.createIcons();
 
   initSecuritySettings();
+  initBalanceBreakdownToggle();
   handlePwaShortcutAction();
 }
 
@@ -196,6 +197,50 @@ function refreshAllViews() {
   if (window.lucide) window.lucide.createIcons();
 }
 
+function renderBalanceBreakdown() {
+  const body = document.getElementById('kpi-balance-breakdown-body');
+  if (!body) return;
+  const rows = calculateAccountBreakdown(appState)
+    .filter(r => r.initial || r.income || r.expense || r.transfer);
+  if (!rows.length) {
+    body.innerHTML = '<p class="text-muted">Nenhuma conta com movimento. Cadastre o saldo inicial em Contas &amp; Cartões.</p>';
+    return;
+  }
+  const f = v => formatCurrency(v);
+  const tot = rows.reduce((a, r) => {
+    ['initial', 'income', 'expense', 'transfer', 'balance'].forEach(k => { a[k] = (a[k] || 0) + r[k]; });
+    return a;
+  }, {});
+  const line = (r, cls = '') => `
+    <div class="kb-row ${cls}">
+      <span class="kb-name">${escapeHtml(r.name)}</span>
+      <span>${f(r.initial)}</span>
+      <span class="text-success">+${f(r.income)}</span>
+      <span class="text-danger">−${f(r.expense)}</span>
+      <span>${r.transfer ? (r.transfer > 0 ? '+' : '') + f(r.transfer) : '—'}</span>
+      <strong>${f(r.balance)}</strong>
+    </div>`;
+  body.innerHTML = `
+    <div class="kb-row kb-head">
+      <span class="kb-name">Conta</span><span>Saldo inicial</span><span>Recebido</span><span>Pago</span><span>Transf.</span><span>Saldo</span>
+    </div>
+    ${rows.map(r => line(r)).join('')}
+    ${line({ ...tot, name: 'Total' }, 'kb-total')}`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function initBalanceBreakdownToggle() {
+  const card = document.getElementById('kpi-balance-card');
+  const panel = document.getElementById('kpi-balance-breakdown');
+  if (!card || !panel) return;
+  const toggle = () => { panel.hidden = !panel.hidden; if (!panel.hidden) renderBalanceBreakdown(); };
+  card.addEventListener('click', toggle);
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+}
+
 /**
  * Cálculo e Atualização dos KPIs do Dashboard + Receitas Discriminadas (Ju & Ozi)
  */
@@ -203,75 +248,61 @@ function updateKPICards() {
   const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
   const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
 
-  // Saldo Total Consolidado de todas as contas
+  // Saldo nas contas hoje: saldo inicial + recebido − pago (todas as datas)
   const balances = calculateAccountBalances(appState);
   const totalBalance = Object.values(balances).reduce((sum, b) => sum + b, 0);
 
   const kpiTotalBalance = document.getElementById('kpi-total-balance');
   if (kpiTotalBalance) kpiTotalBalance.textContent = formatCurrency(totalBalance);
 
-  // Receitas Pagas vs Pendentes no período
+  const sumBy = (type, status) => periodTxs
+    .filter(t => t.type === type && (!status || t.status === status))
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  // Entradas do mês (recebidas + a receber)
   const paidIncomeTxs = periodTxs.filter(t => t.type === 'income' && t.status === 'paid');
-  const paidIncome = paidIncomeTxs.reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-  const pendingIncome = periodTxs
-    .filter(t => t.type === 'income' && t.status === 'pending')
-    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
+  const pendingIncome = sumBy('income', 'pending');
+  const totalIncome = sumBy('income');
   const kpiTotalIncome = document.getElementById('kpi-total-income');
-  const kpiIncomePendingVal = document.getElementById('kpi-income-pending-val');
-  if (kpiTotalIncome) kpiTotalIncome.textContent = formatCurrency(paidIncome);
-  if (kpiIncomePendingVal) kpiIncomePendingVal.textContent = formatCurrency(pendingIncome);
+  if (kpiTotalIncome) kpiTotalIncome.textContent = formatCurrency(totalIncome);
+  const incomeText = document.getElementById('kpi-income-pending-text');
+  if (incomeText) incomeText.textContent = pendingIncome > 0
+    ? `${formatCurrency(pendingIncome)} ainda a receber`
+    : (totalIncome > 0 ? 'tudo recebido' : 'nenhuma entrada lançada');
 
-  // Despesas Pagas vs Pendentes no período
-  const paidExpense = periodTxs
-    .filter(t => t.type === 'expense' && t.status === 'paid')
-    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-  const pendingExpense = periodTxs
-    .filter(t => t.type === 'expense' && t.status === 'pending')
-    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
+  // Gastos do mês (pagos + a pagar, ex.: parcelas do cartão)
+  const pendingExpense = sumBy('expense', 'pending');
+  const totalExpense = sumBy('expense');
   const kpiTotalExpense = document.getElementById('kpi-total-expense');
-  const kpiExpensePendingVal = document.getElementById('kpi-expense-pending-val');
-  if (kpiTotalExpense) kpiTotalExpense.textContent = formatCurrency(paidExpense);
-  if (kpiExpensePendingVal) kpiExpensePendingVal.textContent = formatCurrency(pendingExpense);
+  if (kpiTotalExpense) kpiTotalExpense.textContent = formatCurrency(totalExpense);
+  const expenseText = document.getElementById('kpi-expense-pending-text');
+  if (expenseText) expenseText.textContent = pendingExpense > 0
+    ? `${formatCurrency(pendingExpense)} ainda a pagar`
+    : (totalExpense > 0 ? 'tudo pago' : 'nenhum gasto lançado');
 
-  // Taxa de Poupança & Economia Líquida
-  const netSavings = paidIncome - paidExpense;
-  const savingsRate = paidIncome > 0 ? Math.max(0, (netSavings / paidIncome) * 100).toFixed(0) : 0;
+  // Saldo previsto depois de receber e pagar tudo do mês
+  const afterEl = document.getElementById('kpi-balance-after');
+  if (afterEl) {
+    const after = totalBalance + pendingIncome - pendingExpense;
+    afterEl.textContent = formatCurrency(after);
+    afterEl.className = `money-value ${after >= 0 ? 'text-success' : 'text-danger'}`;
+  }
 
-  const kpiSavingsRate = document.getElementById('kpi-savings-rate');
+  // Sobra do mês = entradas − gastos
+  const netSavings = totalIncome - totalExpense;
   const kpiNetSavings = document.getElementById('kpi-net-savings');
-  if (kpiSavingsRate) kpiSavingsRate.textContent = `${savingsRate}%`;
   if (kpiNetSavings) {
-    kpiNetSavings.textContent = (netSavings >= 0 ? '+' : '') + formatCurrency(netSavings);
-    kpiNetSavings.className = `money-value ${netSavings >= 0 ? 'text-success' : 'text-danger'}`;
+    kpiNetSavings.textContent = (netSavings > 0 ? '+' : '') + formatCurrency(netSavings);
+    kpiNetSavings.className = `kpi-value money-value ${netSavings >= 0 ? 'text-success' : 'text-danger'}`;
+  }
+  const rateEl = document.getElementById('kpi-savings-rate');
+  if (rateEl) {
+    if (totalIncome <= 0) rateEl.textContent = totalExpense > 0 ? 'sem entradas neste mês' : 'entradas − gastos';
+    else if (netSavings >= 0) rateEl.textContent = `${((netSavings / totalIncome) * 100).toFixed(0)}% das entradas sobrou`;
+    else rateEl.textContent = 'gastou mais do que entrou';
   }
 
-  // Comparativo com mês anterior para trend indicator
-  const prevMonth = shiftMonthKey(periodMonth(globalPeriod) || monthKey(), -1);
-  const prevMonthTxs = appState.transactions.filter(t =>
-    t.date && t.status === 'paid' && t.date.slice(0, 7) === prevMonth);
-
-  const prevNet = prevMonthTxs.reduce((sum, t) => {
-    if (t.type === 'income') return sum + Number(t.amount);
-    if (t.type === 'expense') return sum - Number(t.amount);
-    return sum;
-  }, 0);
-
-  const trendEl = document.getElementById('kpi-balance-trend');
-  if (trendEl) {
-    const diff = netSavings - prevNet;
-    const isPositive = diff >= 0;
-    trendEl.innerHTML = `
-      <span class="trend-indicator ${isPositive ? 'positive' : 'negative'}">
-        <i data-lucide="${isPositive ? 'trending-up' : 'trending-down'}"></i>
-        ${isPositive ? '+' : ''}${formatCurrency(diff)}
-      </span>
-      <span class="trend-text">vs mês anterior</span>
-    `;
-  }
+  renderBalanceBreakdown();
 
   // ==========================================
   // DISCRIMINAÇÃO DAS RECEITAS: JU & OZI

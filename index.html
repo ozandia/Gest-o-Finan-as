@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=3.3">
+  <link rel="stylesheet" href="styles.css?v=3.4">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -266,17 +266,16 @@
         <section class="view-section active" id="view-dashboard">
           <!-- Cards de Métricas Principais (KPIs) -->
           <div class="kpi-grid">
-            <!-- Card 1: Saldo Geral -->
-            <div class="kpi-card card-glow-primary">
+            <!-- Card 1: Saldo em Contas (toque para ver de onde vem) -->
+            <div class="kpi-card card-glow-primary kpi-clickable" id="kpi-balance-card" role="button" tabindex="0" title="Toque para ver de onde vem o saldo">
               <div class="kpi-icon-badge bg-primary-soft">
                 <i data-lucide="wallet"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Saldo Disponível</span>
+                <span class="kpi-label">Saldo nas Contas hoje <i data-lucide="info" class="kpi-info-icon"></i></span>
                 <h3 class="kpi-value money-value" id="kpi-total-balance">R$ 0,00</h3>
                 <div class="kpi-trend" id="kpi-balance-trend">
-                  <span class="trend-indicator positive"><i data-lucide="trending-up"></i> +0.0%</span>
-                  <span class="trend-text">vs mês anterior</span>
+                  <span class="trend-text">Após pagar o mês: <strong class="money-value" id="kpi-balance-after">R$ 0,00</strong></span>
                 </div>
               </div>
             </div>
@@ -287,40 +286,49 @@
                 <i data-lucide="arrow-down-left"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Receitas Recebidas</span>
+                <span class="kpi-label">Entradas do Mês</span>
                 <h3 class="kpi-value money-value text-success" id="kpi-total-income">R$ 0,00</h3>
                 <div class="kpi-trend" id="kpi-income-pending">
-                  <span class="trend-text text-muted"><i data-lucide="clock"></i> <span id="kpi-income-pending-val">R$ 0,00</span> a receber</span>
+                  <span class="trend-text text-muted" id="kpi-income-pending-text">tudo recebido</span>
                 </div>
               </div>
             </div>
 
-            <!-- Card 3: Despesas do Mês -->
+            <!-- Card 3: Gastos do Mês -->
             <div class="kpi-card card-glow-danger">
               <div class="kpi-icon-badge bg-danger-soft">
                 <i data-lucide="arrow-up-right"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Despesas Pagas</span>
+                <span class="kpi-label">Gastos do Mês</span>
                 <h3 class="kpi-value money-value text-danger" id="kpi-total-expense">R$ 0,00</h3>
                 <div class="kpi-trend" id="kpi-expense-pending">
-                  <span class="trend-text text-muted"><i data-lucide="clock"></i> <span id="kpi-expense-pending-val">R$ 0,00</span> a vencer</span>
+                  <span class="trend-text text-muted" id="kpi-expense-pending-text">tudo pago</span>
                 </div>
               </div>
             </div>
 
-            <!-- Card 4: Economia / Taxa de Poupança -->
+            <!-- Card 4: Sobra do Mês -->
             <div class="kpi-card card-glow-warning">
               <div class="kpi-icon-badge bg-warning-soft">
                 <i data-lucide="piggy-bank"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Taxa de Economia</span>
-                <h3 class="kpi-value" id="kpi-savings-rate">0%</h3>
+                <span class="kpi-label">Sobra do Mês</span>
+                <h3 class="kpi-value money-value" id="kpi-net-savings">R$ 0,00</h3>
                 <div class="kpi-trend">
-                  <span class="trend-text">Sobrou <strong class="money-value text-success" id="kpi-net-savings">R$ 0,00</strong></span>
+                  <span class="trend-text text-muted" id="kpi-savings-rate">entradas − gastos</span>
                 </div>
               </div>
+            </div>
+
+            <!-- Detalhe do saldo: aberto ao tocar no card de saldo -->
+            <div class="card kpi-breakdown" id="kpi-balance-breakdown" hidden>
+              <div class="kpi-breakdown-head">
+                <strong>De onde vem o saldo</strong>
+                <span class="text-muted">Saldo inicial da conta + tudo que entrou (recebido) − tudo que saiu (pago), em todos os meses. Lançamentos "a pagar" ainda não descontam.</span>
+              </div>
+              <div class="kpi-breakdown-table" id="kpi-balance-breakdown-body"></div>
             </div>
           </div>
 
