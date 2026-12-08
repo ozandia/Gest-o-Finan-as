@@ -143,23 +143,29 @@ function describeRate(inv) {
 /** Total aportado do bolso (aplicação + aportes − resgates) */
 export function netContributed(inv) {
   return (inv.movements || []).reduce((sum, m) => {
+    // Resgates de aplicações anteriores ao histórico importado não entram na conta
+    if (m.outsideHistory) return sum;
     if (m.type === 'inicial' || m.type === 'aporte') return sum + num(m.amount);
     if (m.type === 'resgate') return sum - num(m.amount);
     return sum;
   }, 0);
 }
 
-/** Renda passiva recebida: lançamentos de "Rendimentos & Investimentos" + rendimentos reinvestidos */
+/**
+ * Renda passiva recebida: todos os rendimentos registrados na carteira
+ * + lançamentos avulsos de "Rendimentos & Investimentos" (não ligados a um investimento)
+ */
 function passiveIncomeEntries(state) {
   const entries = [];
   (state.transactions || []).forEach((tx) => {
+    if (tx.investmentId) return; // já contado pela movimentação do investimento
     if (tx.type === 'income' && tx.categoryId === PASSIVE_INCOME_CATEGORY && tx.subcategory !== REDEMPTION_SUBCATEGORY) {
       entries.push({ date: tx.date, amount: num(tx.amount) });
     }
   });
   (state.investments || []).forEach((inv) => {
     (inv.movements || []).forEach((m) => {
-      if (m.type === 'rendimento' && m.credit === 'reinvestido') entries.push({ date: m.date, amount: num(m.amount) });
+      if (m.type === 'rendimento') entries.push({ date: m.date, amount: num(m.amount) });
     });
   });
   return entries;
@@ -171,12 +177,22 @@ export function computePassiveIncome(state) {
   const start = new Date(now.getFullYear(), now.getMonth() - 11, 1).toISOString().slice(0, 7);
   let last12 = 0;
   let month = 0;
+  let firstMonth = null;
   passiveIncomeEntries(state).forEach((e) => {
     const mk = monthKey(e.date);
-    if (mk >= start && mk <= thisMonth) last12 += e.amount;
+    if (mk >= start && mk <= thisMonth) {
+      last12 += e.amount;
+      if (!firstMonth || mk < firstMonth) firstMonth = mk;
+    }
     if (mk === thisMonth) month += e.amount;
   });
-  return { last12, monthlyAvg: last12 / 12, month };
+  // Média pelos meses com histórico (até 12), para não subestimar quem começou a registrar agora
+  let months = 12;
+  if (firstMonth) {
+    const [fy, fm] = firstMonth.split('-').map(Number);
+    months = Math.min(12, Math.max(1, (now.getFullYear() - fy) * 12 + (now.getMonth() + 1 - fm) + 1));
+  }
+  return { last12, monthlyAvg: last12 / months, month, months };
 }
 
 /** Custo de vida: média mensal das despesas (sem investimentos) nos últimos 12 meses com lançamentos */
@@ -310,7 +326,7 @@ export function renderInvestmentsList(state, onStateChange) {
   }
   setText('kpi-investments-contributed', `Aportado do bolso: ${formatCurrency(p.contributed)}`);
   setText('proj-kpi-passive-income', `${formatCurrency(passive.monthlyAvg)}/mês`);
-  setText('kpi-passive-month', `Este mês: ${formatCurrency(passive.month)} • 12 meses: ${formatCurrency(passive.last12)}`);
+  setText('kpi-passive-month', `Este mês: ${formatCurrency(passive.month)} • ${passive.months < 12 ? `${passive.months} meses` : '12 meses'}: ${formatCurrency(passive.last12)}`);
   setText('kpi-emergency-total', formatCurrency(p.emergency));
   const emergencyTarget = cost * p.settings.emergencyMonths;
   let emergencyMsg;
@@ -369,7 +385,8 @@ function renderPortfolioCards(p) {
       inv.isEmergencyReserve ? '<span class="inv-tag">🛡️ Reserva</span>' : '',
       inv.maturityDate ? `<span class="inv-tag">Vence ${formatDate(inv.maturityDate)}</span>` : '',
       !t.variable && inv.liquidity ? `<span class="inv-tag">${LIQUIDITY_LABELS[inv.liquidity] || ''}</span>` : '',
-      t.variable && inv.ticker ? `<span class="inv-tag">${esc(inv.ticker)}${num(inv.quantity) ? ` • ${num(inv.quantity).toLocaleString('pt-BR')} cotas` : ''}</span>` : ''
+      t.variable && inv.ticker ? `<span class="inv-tag">${esc(inv.ticker)}${num(inv.quantity) ? ` • ${num(inv.quantity).toLocaleString('pt-BR')} cotas` : ''}</span>` : '',
+      amount <= 0 ? `<span class="inv-tag inv-tag-warn">${lastMovementType(inv) === 'resgate' ? 'Resgatado' : 'Atualize o saldo'}</span>` : ''
     ].join('');
     return `
       <div class="investment-item-card" data-inv-id="${esc(inv.id)}" role="button" tabindex="0">
@@ -407,6 +424,11 @@ function renderPortfolioCards(p) {
       openMovementModal('aporte');
     });
   });
+}
+
+function lastMovementType(inv) {
+  const list = [...(inv.movements || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return list.length ? list[list.length - 1].type : null;
 }
 
 function renderBars(containerId, entries, total) {
@@ -482,7 +504,9 @@ function renderRecentMovements(p) {
 function movementRow(m, showName = false) {
   const meta = MOVEMENT_LABELS[m.type] || MOVEMENT_LABELS.aporte;
   const sign = meta.sign > 0 ? '+' : meta.sign < 0 ? '−' : '=';
-  const extra = m.type === 'rendimento' ? (m.credit === 'reinvestido' ? ' (reinvestido)' : ' (pago na conta)') : '';
+  let extra = m.type === 'rendimento' ? (m.credit === 'reinvestido' ? ' (reinvestido)' : ' (pago na conta)') : '';
+  if (m.subtype) extra = ` • ${esc(m.subtype)}`;
+  if (m.outsideHistory) extra += ' (aplicação anterior ao histórico)';
   return `
     <div class="inv-list-row">
       <div class="inv-mov-left">
@@ -670,8 +694,10 @@ function deleteMovement(inv, movId) {
   const hasTx = mov.txId && stateRef.transactions.some((t) => t.id === mov.txId);
   if (!confirm(`Excluir esta movimentação?${hasTx ? '\nO lançamento ligado a ela na conta também será excluído.' : ''}`)) return;
   // Desfaz o efeito no saldo
-  if (mov.type === 'aporte') inv.currentAmount = num(inv.currentAmount) - num(mov.amount);
-  if (mov.type === 'resgate') inv.currentAmount = num(inv.currentAmount) + num(mov.amount);
+  if (mov.outsideHistory) {
+    // não alterou o saldo quando foi importado
+  } else if (mov.type === 'aporte') inv.currentAmount = num(inv.currentAmount) - num(mov.amount);
+  else if (mov.type === 'resgate') inv.currentAmount = num(inv.currentAmount) + num(mov.amount);
   if (mov.type === 'rendimento' && mov.credit === 'reinvestido') inv.currentAmount = num(inv.currentAmount) - num(mov.amount);
   if (mov.type === 'atualizacao' && mov.previousAmount !== undefined) inv.currentAmount = num(mov.previousAmount);
   if (mov.type === 'inicial') inv.currentAmount = Math.max(0, num(inv.currentAmount) - num(mov.amount));
@@ -792,7 +818,7 @@ function initMovementForm() {
 }
 
 /** Cria o lançamento correspondente no extrato da conta e devolve o id */
-function createLinkedTransaction(inv, type, amount, date, accountId, note = '') {
+export function createLinkedTransaction(inv, type, amount, date, accountId, note = '') {
   const t = INVESTMENT_TYPES[inv.type] || INVESTMENT_TYPES.outros;
   let tx;
   if (type === 'aporte') {

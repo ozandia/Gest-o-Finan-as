@@ -928,6 +928,10 @@
               <p class="view-subtitle">Registre os investimentos da Família Martins, acompanhe a renda passiva e simule a independência financeira</p>
             </div>
             <div class="header-actions">
+              <button class="btn btn-secondary" id="btn-open-b3-import" title="Importar o extrato de Movimentação da B3">
+                <i data-lucide="file-spreadsheet"></i>
+                <span>Importar extrato B3</span>
+              </button>
               <button class="btn btn-primary" id="btn-open-new-investment">
                 <i data-lucide="plus"></i>
                 <span>Novo Investimento</span>
@@ -967,7 +971,7 @@
               <div class="card kpi-card">
                 <div class="kpi-icon-wrapper bg-info-soft text-info"><i data-lucide="coins"></i></div>
                 <div class="kpi-content">
-                  <span class="kpi-title">Renda Passiva (12 meses)</span>
+                  <span class="kpi-title">Renda Passiva (média mensal)</span>
                   <h2 class="kpi-value money-value text-info font-bold" id="proj-kpi-passive-income">R$ 0,00/mês</h2>
                   <span class="kpi-badge" id="kpi-passive-month">Este mês: R$ 0,00</span>
                 </div>
@@ -2150,6 +2154,57 @@
           <button type="submit" class="btn btn-primary">Salvar</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMPORTAR EXTRATO B3 ==================== -->
+  <div class="modal-backdrop" id="modal-b3-import" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 class="modal-title">Importar extrato da B3</h3>
+          <p class="modal-subtitle">Área do Investidor B3 › Extratos › Movimentação › baixar em Excel</p>
+        </div>
+        <button class="btn-close-modal" data-close-b3 aria-label="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-form">
+        <label class="b3-drop">
+          <i data-lucide="upload"></i>
+          <span>Escolher arquivo da B3 (.xlsx)</span>
+          <input type="file" id="b3-import-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <p class="text-muted" style="font-size:0.78rem;">Pode importar vários períodos: linhas repetidas são ignoradas automaticamente.</p>
+
+        <div id="b3-import-step2" class="hidden">
+          <div id="b3-import-preview"></div>
+          <div class="form-row-2" style="margin-top:12px;">
+            <div class="form-group">
+              <label class="form-label">Titular dos ativos novos</label>
+              <select id="b3-import-person" class="custom-select">
+                <option value="Ambos">👥 Ambos / Família</option>
+                <option value="Ju">👩 Ju</option>
+                <option value="Ozi">👩 Ozi</option>
+              </select>
+            </div>
+            <div class="form-group" id="b3-import-account-group" style="display:none;">
+              <label class="form-label">Conta que recebeu os proventos</label>
+              <select id="b3-import-account" class="custom-select"></select>
+            </div>
+          </div>
+          <label class="inv-check" style="margin-top:8px;">
+            <input type="checkbox" id="b3-import-register">
+            <span>Lançar também os rendimentos como receita numa conta (altera o saldo dela). Deixe desmarcado se o dinheiro fica na corretora.</span>
+          </label>
+          <p class="text-muted" style="font-size:0.78rem;margin-top:8px;">
+            ⚠️ O extrato não informa o valor de mercado atual: depois de importar, use "Atualizar saldo" em cada ativo para ver o lucro real.
+          </p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-b3>Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btn-b3-confirm" disabled>Importar</button>
+        </div>
+      </div>
     </div>
   </div>
 
