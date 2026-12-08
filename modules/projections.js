@@ -252,6 +252,7 @@ function renderProjectionChart(labels, totalData, investedData) {
   gradientInvested.addColorStop(0, 'rgba(99, 102, 241, 0.3)');
   gradientInvested.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
 
+  if (typeof Chart === 'undefined') return; // biblioteca de gráficos ainda não carregada (ex.: offline)
   projectionChartInstance = new Chart(ctx, {
     type: 'line',
     data: {

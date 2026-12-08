@@ -8,6 +8,7 @@ let cashflowChartInstance = null;
 let categoryChartInstance = null;
 
 export function renderCashflowChart(transactions, range = '6months') {
+  if (typeof Chart === 'undefined') return; // biblioteca de gráficos ainda não carregada (ex.: offline)
   const canvas = document.getElementById('canvas-cashflow');
   if (!canvas) return;
 
@@ -137,6 +138,7 @@ export function renderCashflowChart(transactions, range = '6months') {
 }
 
 export function renderCategoryChart(transactions, categories) {
+  if (typeof Chart === 'undefined') return; // biblioteca de gráficos ainda não carregada (ex.: offline)
   const canvas = document.getElementById('canvas-categories');
   const legendContainer = document.getElementById('dashboard-categories-legend');
   if (!canvas || !legendContainer) return;

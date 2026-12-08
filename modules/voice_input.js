@@ -9,6 +9,19 @@ import { suggestCategoryAndSubcategory, suggestCategoryFromDesc } from './import
 let recognition = null;
 let isListening = false;
 let lastDetectedSubcategory = null;
+let lastTranscript = '';
+let resultHandled = false;
+
+// Mensagens amigáveis para cada código de erro da Web Speech API
+const VOICE_ERROR_MESSAGES = {
+  'not-allowed': 'Permissão de microfone negada. Clique no cadeado ao lado do endereço do site e permita o microfone.',
+  'service-not-allowed': 'O navegador bloqueou o serviço de voz. No iPhone, ative Ajustes > Geral > Teclado > Ditado (e a Siri). Em outros, use o Chrome ou o Edge.',
+  'audio-capture': 'Nenhum microfone encontrado. Verifique se ele está conectado e não está em uso por outro app.',
+  'network': 'Falha de conexão com o serviço de reconhecimento de voz. Verifique a internet (navegadores como Brave e Opera não oferecem esse serviço; use Chrome ou Edge).',
+  'language-not-supported': 'O idioma português (pt-BR) não está disponível no reconhecimento de voz deste navegador.',
+  'no-speech': 'Não ouvi nada. Toque no microfone e fale mais perto dele.',
+  'aborted': null
+};
 
 // Dicionário de números em português para converter fala por extenso em números
 const NUMBER_WORDS = {
@@ -36,17 +49,18 @@ export function initVoiceCommand(state, onStateChange) {
   const btnConfirmVoiceTx = document.getElementById('btn-confirm-voice-tx');
   const btnCancelVoiceTx = document.getElementById('btn-cancel-voice-tx');
 
-  if (!SpeechRecognition) {
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'pt-BR';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+  } else {
     console.warn('Reconhecimento de voz não suportado neste navegador.');
-    return;
   }
 
-  recognition = new SpeechRecognition();
-  recognition.lang = 'pt-BR';
-  recognition.continuous = false;
-  recognition.interimResults = true;
-
-  // Abrir Modal de Voz
+  // Abrir Modal de Voz (os botões sempre funcionam, mesmo sem suporte a voz,
+  // para que o usuário receba uma explicação e possa digitar o lançamento)
   const openVoiceModal = () => {
     if (modalVoice) {
       modalVoice.classList.add('active');
@@ -116,6 +130,8 @@ export function initVoiceCommand(state, onStateChange) {
     document.getElementById('modal-transaction')?.classList.remove('active');
   });
 
+  if (!recognition) return;
+
   // Eventos do SpeechRecognition
   recognition.onstart = () => {
     isListening = true;
@@ -124,42 +140,75 @@ export function initVoiceCommand(state, onStateChange) {
 
   recognition.onresult = (event) => {
     let transcript = '';
-    for (let i = event.resultIndex; i < event.results.length; i++) {
+    let isFinal = false;
+    for (let i = 0; i < event.results.length; i++) {
       transcript += event.results[i][0].transcript;
+      if (event.results[i].isFinal) isFinal = true;
     }
+    transcript = transcript.trim();
+    lastTranscript = transcript;
 
     const transcriptEl = document.getElementById('voice-live-transcript');
     if (transcriptEl) transcriptEl.textContent = `"${transcript}"`;
 
-    if (event.results[0].isFinal) {
-      const parsedData = parseVoiceSentence(transcript, state);
-      displayInterpretedResult(parsedData, state);
+    if (isFinal && transcript) {
+      handleFinalTranscript(transcript, state);
     }
   };
 
   recognition.onerror = (event) => {
     console.error('Erro no reconhecimento de voz:', event.error);
     isListening = false;
-    updateVoiceUIListening(false);
-    if (event.error === 'not-allowed') {
-      showToast('Permissão de microfone negada. Permita o microfone no navegador.', 'error');
-    } else if (event.error !== 'no-speech') {
-      showToast('Não consegui ouvir com clareza. Tente falar novamente.', 'warning');
-    }
+    const msg = event.error in VOICE_ERROR_MESSAGES
+      ? VOICE_ERROR_MESSAGES[event.error]
+      : 'Não consegui ouvir com clareza. Tente falar novamente.';
+    updateVoiceUIListening(false, msg);
+    if (msg) showToast(msg, event.error === 'no-speech' ? 'warning' : 'error');
   };
 
   recognition.onend = () => {
     isListening = false;
-    updateVoiceUIListening(false);
+    // Alguns navegadores (ex.: Chrome no Android) encerram sem marcar o resultado
+    // como final: nesse caso interpretamos o último texto ouvido.
+    if (!resultHandled && lastTranscript) {
+      handleFinalTranscript(lastTranscript, state);
+    }
+    // Mantém a mensagem de erro visível, se houver
+    if (!document.getElementById('voice-status-title')?.dataset.error) {
+      updateVoiceUIListening(false);
+    }
   };
 }
 
+function handleFinalTranscript(transcript, state) {
+  if (resultHandled) return;
+  resultHandled = true;
+  const parsedData = parseVoiceSentence(transcript, state);
+  displayInterpretedResult(parsedData, state);
+}
+
 function startVoiceListening(state) {
-  if (!recognition) return;
+  if (!recognition) {
+    const msg = 'Seu navegador não suporta comando de voz. Use o Google Chrome, Microsoft Edge ou Safari (iPhone/Mac). Você ainda pode digitar o lançamento abaixo.';
+    updateVoiceUIListening(false, msg);
+    displayInterpretedResult({ type: 'expense', amount: '', desc: '', person: 'Ambos', categoryId: 'cat_other', accountId: state.accounts[0]?.id }, state);
+    showToast(msg, 'warning');
+    return;
+  }
+  if (!window.isSecureContext) {
+    const msg = 'O microfone só funciona em conexão segura (https:// ou localhost). Abra o app pelo endereço https.';
+    updateVoiceUIListening(false, msg);
+    showToast(msg, 'error');
+    return;
+  }
+  lastTranscript = '';
+  resultHandled = false;
   try {
     recognition.start();
   } catch (err) {
-    console.log('Recognition already active');
+    // Já estava ouvindo: reinicia a sessão
+    try { recognition.abort(); } catch (e) {}
+    setTimeout(() => { try { recognition.start(); } catch (e) { console.warn('Falha ao iniciar voz:', e); } }, 250);
   }
 }
 
@@ -172,13 +221,23 @@ function stopVoiceListening() {
   updateVoiceUIListening(false);
 }
 
-function updateVoiceUIListening(listening) {
+function updateVoiceUIListening(listening, errorMessage = null) {
   const micBtn = document.getElementById('btn-voice-mic-toggle');
   const waveEl = document.getElementById('voice-sound-waves');
   const statusTitle = document.getElementById('voice-status-title');
   const statusSub = document.getElementById('voice-status-sub');
 
-  if (listening) {
+  if (statusTitle) {
+    if (errorMessage) statusTitle.dataset.error = '1';
+    else delete statusTitle.dataset.error;
+  }
+
+  if (errorMessage) {
+    micBtn?.classList.remove('recording');
+    waveEl?.classList.remove('active');
+    if (statusTitle) statusTitle.textContent = 'Microfone indisponível';
+    if (statusSub) statusSub.textContent = errorMessage;
+  } else if (listening) {
     micBtn?.classList.add('recording');
     waveEl?.classList.add('active');
     if (statusTitle) statusTitle.textContent = 'Ouvindo você...';
