@@ -217,11 +217,10 @@ export default async function handler(req, res) {
       const body = req.body || {};
       const { transactions, deletedTransactionIds } = body;
 
-      // Exclusões de lançamentos feitas no aparelho
-      if (Array.isArray(deletedTransactionIds)) {
-        for (const id of deletedTransactionIds) {
-          if (typeof id === 'string' && id) await sql`DELETE FROM transactions WHERE id = ${id};`;
-        }
+      // Exclusões de lançamentos feitas no aparelho (uma consulta só)
+      if (Array.isArray(deletedTransactionIds) && deletedTransactionIds.length > 0) {
+        const ids = JSON.stringify(deletedTransactionIds.filter((id) => typeof id === 'string' && id));
+        await sql`DELETE FROM transactions WHERE id IN (SELECT value FROM json_array_elements_text(${ids}::json));`;
       }
 
       // Coleções salvas como documento
@@ -237,14 +236,35 @@ export default async function handler(req, res) {
         `;
       }
 
-      // Sincronização em lote de transações
-      if (Array.isArray(transactions)) {
-        for (const tx of transactions) {
+      // Lançamentos novos ou alterados: gravados em lote (uma consulta a cada 500)
+      if (Array.isArray(transactions) && transactions.length > 0) {
+        const rows = transactions.filter((tx) => tx && tx.id).map((tx) => ({
+          id: String(tx.id),
+          type: tx.type || 'expense',
+          description: tx.desc || '',
+          amount: Number(tx.amount) || 0,
+          category_id: tx.categoryId || null,
+          subcategory: tx.subcategory || null,
+          account_id: tx.accountId || null,
+          dest_account_id: tx.destAccountId || null,
+          date: tx.date || new Date().toISOString().slice(0, 10),
+          status: tx.status || 'paid',
+          person: tx.person || 'Ambos',
+          installment_group_id: tx.installmentGroupId || null,
+          installment_index: Number.isInteger(tx.installmentIndex) ? tx.installmentIndex : null,
+          installment_total: Number.isInteger(tx.installmentTotal) ? tx.installmentTotal : null
+        }));
+        for (let i = 0; i < rows.length; i += 500) {
+          const chunk = JSON.stringify(rows.slice(i, i + 500));
           await sql`
             INSERT INTO transactions (
               id, type, description, amount, category_id, subcategory, account_id, dest_account_id, date, status, person, installment_group_id, installment_index, installment_total
-            ) VALUES (
-              ${tx.id}, ${tx.type}, ${tx.desc}, ${tx.amount}, ${tx.categoryId}, ${tx.subcategory || null}, ${tx.accountId}, ${tx.destAccountId || null}, ${tx.date}, ${tx.status}, ${tx.person || 'Ambos'}, ${tx.installmentGroupId || null}, ${tx.installmentIndex || null}, ${tx.installmentTotal || null}
+            )
+            SELECT id, type, description, amount, category_id, subcategory, account_id, dest_account_id, date, status, person, installment_group_id, installment_index, installment_total
+            FROM json_to_recordset(${chunk}::json) AS x(
+              id VARCHAR(64), type VARCHAR(20), description TEXT, amount NUMERIC(14,2), category_id VARCHAR(64),
+              subcategory VARCHAR(100), account_id VARCHAR(64), dest_account_id VARCHAR(64), date VARCHAR(20),
+              status VARCHAR(20), person VARCHAR(20), installment_group_id VARCHAR(64), installment_index INT, installment_total INT
             )
             ON CONFLICT (id) DO UPDATE SET
               type = EXCLUDED.type,
@@ -256,7 +276,10 @@ export default async function handler(req, res) {
               dest_account_id = EXCLUDED.dest_account_id,
               date = EXCLUDED.date,
               status = EXCLUDED.status,
-              person = EXCLUDED.person;
+              person = EXCLUDED.person,
+              installment_group_id = EXCLUDED.installment_group_id,
+              installment_index = EXCLUDED.installment_index,
+              installment_total = EXCLUDED.installment_total;
           `;
         }
       }

@@ -4,11 +4,48 @@
 
 let isOnline = true;
 let isCloudAvailable = false;
-let syncInterval = null;
-// IDs de lançamentos que a nuvem conhece: usados para enviar exclusões
-let knownCloudTxIds = new Set();
+let listenersReady = false;
+
+// O que a nuvem já tem (para enviar só o que mudou)
+let syncedTx = new Map();      // id -> JSON dos campos gravados na nuvem
+let syncedDocs = {};           // chave -> JSON do documento
+let currentState = null;       // estado mais recente do app
+let changeCallback = null;
+
+// Envio agrupado: várias alterações seguidas viram um único envio
+const PUSH_DELAY_MS = 1500;
+let pushTimer = null;
+let pushInFlight = null;
+let pushAgain = false;
+
+// Consulta à nuvem só quando o app volta para a tela (sem polling)
+const PULL_MIN_INTERVAL_MS = 10000;
+let lastPullAt = 0;
+let pullInFlight = null;
 
 const DOC_KEYS = ['budgets', 'goals', 'recurring', 'investments'];
+const ALL_DOC_KEYS = [...DOC_KEYS, 'investmentSettings'];
+
+/** Campos que a tabela de lançamentos guarda, normalizados para comparação */
+function txCloudFields(tx) {
+  const int = (v) => (v === null || v === undefined || v === '' ? null : (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : null));
+  return JSON.stringify([
+    String(tx.id), tx.type || 'expense', tx.desc || '', Math.round((Number(tx.amount) || 0) * 100) / 100,
+    tx.categoryId || null, tx.subcategory || null, tx.accountId || null, tx.destAccountId || null,
+    tx.date || '', tx.status || 'paid', tx.person || 'Ambos',
+    tx.installmentGroupId || null, int(tx.installmentIndex), int(tx.installmentTotal)
+  ]);
+}
+
+function rememberCloudData(data) {
+  if (Array.isArray(data.transactions)) {
+    syncedTx = new Map(data.transactions.map((t) => [String(t.id), txCloudFields(t)]));
+  }
+  ALL_DOC_KEYS.forEach((key) => {
+    const v = data[key];
+    if (v !== null && v !== undefined) syncedDocs[key] = JSON.stringify(v);
+  });
+}
 
 export function updateCloudStatusUI(status, label) {
   const statusEl = document.getElementById('cloud-sync-status');
@@ -63,18 +100,17 @@ export async function initCloudSync(appState, onStateChange) {
       }
 
       const cloudData = json.data;
+      currentState = appState;
+      changeCallback = onStateChange;
+      lastPullAt = Date.now();
 
       // Se a nuvem tem dados, sincroniza para o appState
       if (cloudData) {
-        if (Array.isArray(cloudData.transactions)) {
-          knownCloudTxIds = new Set(cloudData.transactions.map((t) => t.id));
-        }
+        rememberCloudData(cloudData);
         if (Array.isArray(cloudData.transactions) && cloudData.transactions.length > 0) {
           appState.transactions = mergeLocalTxFields(cloudData.transactions, appState.transactions);
-        } else if (appState.transactions && appState.transactions.length > 0) {
-          // Se banco estiver vazio mas tivermos transações locais, envia para a nuvem
-          syncFullStateToCloud(appState);
         }
+        // Se a nuvem estiver vazia, os lançamentos do aparelho são enviados no próximo envio
 
         if (Array.isArray(cloudData.categories) && cloudData.categories.length > 0) {
           appState.categories = cloudData.categories;
@@ -116,8 +152,8 @@ export async function initCloudSync(appState, onStateChange) {
         updateCloudStatusUI('online', 'Nuvem Conectada');
       }
 
-      // Iniciar polling em segundo plano a cada 30 segundos para capturar novos gastos do parceiro(a)
-      startCloudPolling(appState, onStateChange);
+      // Envia o que o aparelho tem e a nuvem ainda não
+      syncFullStateToCloud(appState);
     } else {
       throw new Error('Formato de resposta inesperado');
     }
@@ -127,16 +163,31 @@ export async function initCloudSync(appState, onStateChange) {
     updateCloudStatusUI('offline', 'Modo Local');
   }
 
+  if (listenersReady) return;
+  listenersReady = true;
+
   // Listeners de Conectividade do Navegador
   window.addEventListener('online', () => {
     isOnline = true;
-    initCloudSync(appState, onStateChange);
+    if (isCloudAvailable) {
+      flushPush().then(() => pullFromCloud(true));
+    } else {
+      initCloudSync(currentState || appState, changeCallback || onStateChange);
+    }
   });
 
   window.addEventListener('offline', () => {
     isOnline = false;
     updateCloudStatusUI('offline', 'Sem Internet (Offline)');
   });
+
+  // Ao voltar para o app: busca o que o outro celular lançou
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullFromCloud();
+    else flushPush({ keepalive: true }); // saindo do app: envia o que estiver pendente
+  });
+  window.addEventListener('focus', () => pullFromCloud());
+  window.addEventListener('pagehide', () => flushPush({ keepalive: true }));
 }
 
 /**
@@ -165,74 +216,133 @@ export async function syncItemToCloud(action, item, id) {
 }
 
 /**
- * Envia o estado completo para o banco Vercel Postgres
+ * Agenda o envio das alterações (chamado a cada salvamento do app).
+ * Várias alterações em sequência viram um único envio, só com o que mudou.
  */
-export async function syncFullStateToCloud(state) {
-  if (!isCloudAvailable || !navigator.onLine) return;
+export function syncFullStateToCloud(state) {
+  if (state) currentState = state;
+  if (!isCloudAvailable) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => flushPush(), PUSH_DELAY_MS);
+}
 
-  try {
-    updateCloudStatusUI('syncing', 'Sincronizando...');
-    const currentIds = new Set((state.transactions || []).map((t) => t.id));
-    const deletedTransactionIds = [...knownCloudTxIds].filter((id) => !currentIds.has(id));
-    const res = await fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        transactions: state.transactions,
-        deletedTransactionIds,
-        budgets: state.budgets,
-        goals: state.goals,
-        recurring: state.recurring,
-        investments: state.investments,
-        investmentSettings: state.investmentSettings
-      })
-    });
-    if (res.ok) knownCloudTxIds = currentIds;
-    updateCloudStatusUI('online', 'Nuvem Conectada');
-  } catch (err) {
-    console.warn('Erro ao sincronizar estado completo com Postgres:', err);
+function buildChanges(state) {
+  const changed = [];
+  const currentIds = new Set();
+  (state.transactions || []).forEach((tx) => {
+    if (!tx || !tx.id) return;
+    const id = String(tx.id);
+    currentIds.add(id);
+    const fields = txCloudFields(tx);
+    if (syncedTx.get(id) !== fields) changed.push({ tx, id, fields });
+  });
+  const deleted = [...syncedTx.keys()].filter((id) => !currentIds.has(id));
+
+  const docs = {};
+  ALL_DOC_KEYS.forEach((key) => {
+    const v = state[key];
+    if (v === null || v === undefined) return;
+    const json = JSON.stringify(v);
+    if (syncedDocs[key] !== json) docs[key] = { value: v, json };
+  });
+  return { changed, deleted, docs };
+}
+
+/** Envia agora o que estiver pendente */
+export async function flushPush(options = {}) {
+  clearTimeout(pushTimer);
+  pushTimer = null;
+  const state = currentState;
+  if (!isCloudAvailable || !navigator.onLine || !state) return;
+  if (pushInFlight) {
+    pushAgain = true;
+    return pushInFlight;
   }
+
+  const { changed, deleted, docs } = buildChanges(state);
+  if (!changed.length && !deleted.length && !Object.keys(docs).length) return;
+
+  const body = { transactions: changed.map((c) => c.tx), deletedTransactionIds: deleted };
+  Object.entries(docs).forEach(([k, d]) => { body[k] = d.value; });
+  const payload = JSON.stringify(body);
+
+  pushInFlight = (async () => {
+    try {
+      updateCloudStatusUI('syncing', 'Sincronizando...');
+      const res = await fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        // keepalive permite terminar o envio ao fechar o app (limite ~64 KB)
+        keepalive: !!options.keepalive && payload.length < 60000
+      });
+      if (!res.ok) throw new Error(`Servidor respondeu ${res.status}`);
+      changed.forEach((c) => syncedTx.set(c.id, c.fields));
+      deleted.forEach((id) => syncedTx.delete(id));
+      Object.entries(docs).forEach(([k, d]) => { syncedDocs[k] = d.json; });
+      updateCloudStatusUI('online', 'Nuvem Conectada');
+    } catch (err) {
+      console.warn('Erro ao sincronizar com a nuvem:', err);
+      updateCloudStatusUI('offline', 'Salvo Localmente');
+    } finally {
+      pushInFlight = null;
+      if (pushAgain) {
+        pushAgain = false;
+        syncFullStateToCloud(currentState);
+      }
+    }
+  })();
+  return pushInFlight;
 }
 
 /**
- * Polling para buscar atualizações remotas feitas no outro celular
+ * Busca na nuvem o que foi alterado no outro celular.
+ * Chamado quando o app volta para a tela (e não mais a cada 30 segundos).
  */
-function startCloudPolling(appState, onStateChange) {
-  if (syncInterval) clearInterval(syncInterval);
+export async function pullFromCloud(force = false) {
+  if (!isCloudAvailable || !navigator.onLine || !currentState) return;
+  if (pullInFlight) return pullInFlight;
+  if (!force && Date.now() - lastPullAt < PULL_MIN_INTERVAL_MS) return;
 
-  syncInterval = setInterval(async () => {
-    if (!isCloudAvailable || !navigator.onLine || document.hidden) return;
-
+  pullInFlight = (async () => {
     try {
-      const res = await fetch('/api/state');
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && json.data) {
-          const remoteTxs = json.data.transactions;
-          let changed = false;
-          if (Array.isArray(remoteTxs)) {
-            // Verificar se houve novas transações ou alterações
-            if (remoteTxs.length !== appState.transactions.length || JSON.stringify(remoteTxs[0]) !== JSON.stringify(appState.transactions[0])) {
-              appState.transactions = mergeLocalTxFields(remoteTxs, appState.transactions);
-              knownCloudTxIds = new Set(remoteTxs.map((t) => t.id));
-              changed = true;
-            }
-          }
-          // Orçamentos, metas, recorrentes e investimentos alterados no outro celular
-          DOC_KEYS.forEach((key) => {
-            const remote = json.data[key];
-            if (Array.isArray(remote) && JSON.stringify(remote) !== JSON.stringify(appState[key] || [])) {
-              appState[key] = remote;
-              changed = true;
-            }
-          });
-          if (changed && onStateChange) onStateChange();
+      // Primeiro envia o que este aparelho tem pendente
+      await flushPush();
+      lastPullAt = Date.now();
+      const res = await fetch('/api/state', { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return;
+      const data = json.data;
+      const state = currentState;
+      let changed = false;
+
+      if (Array.isArray(data.transactions)) {
+        const remote = new Map(data.transactions.map((t) => [String(t.id), txCloudFields(t)]));
+        const same = remote.size === syncedTx.size && [...remote].every(([id, f]) => syncedTx.get(id) === f);
+        if (!same) {
+          state.transactions = mergeLocalTxFields(data.transactions, state.transactions);
+          changed = true;
         }
       }
+      ALL_DOC_KEYS.forEach((key) => {
+        const v = data[key];
+        if (v === null || v === undefined) return;
+        if (JSON.stringify(v) !== syncedDocs[key]) {
+          state[key] = key === 'investmentSettings' ? { ...(state[key] || {}), ...v } : v;
+          changed = true;
+        }
+      });
+      rememberCloudData(data);
+      updateCloudStatusUI('online', 'Nuvem Conectada');
+      if (changed && changeCallback) changeCallback();
     } catch (e) {
-      // Falha silenciosa de polling
+      // Sem conexão: tenta de novo na próxima vez que o app voltar para a tela
+    } finally {
+      pullInFlight = null;
     }
-  }, 30000); // 30 segundos
+  })();
+  return pullInFlight;
 }
 
 /**
