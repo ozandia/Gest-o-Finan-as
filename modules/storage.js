@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
   GOALS: 'gestao_fin_goals_v3',
   RECURRING: 'gestao_fin_recurring_v3',
   INVESTMENTS: 'gestao_fin_investments_v3',
+  INVESTMENT_SETTINGS: 'gestao_fin_investment_settings_v1',
   THEME: 'gestao_fin_theme_v2',
   PRIVACY: 'gestao_fin_privacy_v2'
 };
@@ -453,10 +454,11 @@ export function loadState() {
   const goals = isBrowser && localStorage.getItem(STORAGE_KEYS.GOALS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.GOALS)) : DEFAULT_GOALS;
   const recurring = isBrowser && localStorage.getItem(STORAGE_KEYS.RECURRING) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.RECURRING)) : [];
   const investments = isBrowser && localStorage.getItem(STORAGE_KEYS.INVESTMENTS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.INVESTMENTS)) : [];
+  const investmentSettings = isBrowser && localStorage.getItem(STORAGE_KEYS.INVESTMENT_SETTINGS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.INVESTMENT_SETTINGS)) : {};
 
-  saveState({ transactions, categories, accounts, budgets, goals, recurring, investments });
+  saveState({ transactions, categories, accounts, budgets, goals, recurring, investments, investmentSettings });
 
-  return { transactions, categories, accounts, budgets, goals, recurring, investments };
+  return { transactions, categories, accounts, budgets, goals, recurring, investments, investmentSettings };
 }
 
 export function saveState(state) {
@@ -468,6 +470,7 @@ export function saveState(state) {
     if (state.goals) localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(state.goals));
     if (state.recurring) localStorage.setItem(STORAGE_KEYS.RECURRING, JSON.stringify(state.recurring));
     if (state.investments) localStorage.setItem(STORAGE_KEYS.INVESTMENTS, JSON.stringify(state.investments));
+    if (state.investmentSettings) localStorage.setItem(STORAGE_KEYS.INVESTMENT_SETTINGS, JSON.stringify(state.investmentSettings));
   }
   syncFullStateToCloud(state);
 }

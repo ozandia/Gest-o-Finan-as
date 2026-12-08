@@ -442,7 +442,7 @@ function initNavigation() {
     calendar: { title: 'Calendário & Contas Fixas', sub: 'Acompanhe os vencimentos de contas e programe despesas/receitas recorrentes' },
     invoices: { title: 'Faturas & Compras Parceladas', sub: 'Acompanhe a projeção dos cartões C6, Mercado Pago e Nubank' },
     'ai-advisor': { title: 'Consultor IA da Família Martins', sub: 'Inteligência artificial para análises, diárias e dicas financeiras' },
-    projections: { title: 'Simulador de Liberdade Financeira', sub: 'Projete o crescimento patrimonial com aportes e juros compostos' },
+    projections: { title: 'Investimentos', sub: 'Carteira da família, renda passiva e simulador de independência financeira' },
     budgets: { title: 'Orçamentos Mensais', sub: 'Defina tetos de gastos para cada categoria e mantenha o controle' },
     goals: { title: 'Metas & Sonhos', sub: 'Poupe com propósito e acompanhe o crescimento dos seus cofres' },
     accounts: { title: 'Contas & Cartões', sub: 'Gerencie saldos bancários, carteiras e limites' },
@@ -1184,7 +1184,10 @@ function initFormListeners() {
             categories: imported.categories || DEFAULT_CATEGORIES,
             accounts: imported.accounts || DEFAULT_ACCOUNTS,
             budgets: imported.budgets || DEFAULT_BUDGETS,
-            goals: imported.goals || DEFAULT_GOALS
+            goals: imported.goals || DEFAULT_GOALS,
+            recurring: imported.recurring || appState.recurring || [],
+            investments: imported.investments || appState.investments || [],
+            investmentSettings: imported.investmentSettings || appState.investmentSettings || {}
           };
           saveState(appState);
           populateCategoryAndAccountDropdowns();
@@ -1209,7 +1212,10 @@ function initFormListeners() {
         categories: DEFAULT_CATEGORIES,
         accounts: DEFAULT_ACCOUNTS,
         budgets: DEFAULT_BUDGETS,
-        goals: DEFAULT_GOALS
+        goals: DEFAULT_GOALS,
+        recurring: appState.recurring || [],
+        investments: appState.investments || [],
+        investmentSettings: appState.investmentSettings || {}
       };
       saveState(appState);
       populateCategoryAndAccountDropdowns();
@@ -1236,13 +1242,16 @@ function initFormListeners() {
 
   // Zerar Todos os Dados
   document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
-    if (confirm('ATENÇÃO: Deseja apagar todas as transações, metas e contas salvas? Esta ação não pode ser desfeita.')) {
+    if (confirm('ATENÇÃO: Deseja apagar todas as transações, metas, contas e investimentos salvos? Esta ação não pode ser desfeita.')) {
       appState = {
         transactions: [],
         categories: DEFAULT_CATEGORIES,
         accounts: DEFAULT_ACCOUNTS,
         budgets: [],
-        goals: []
+        goals: [],
+        recurring: [],
+        investments: [],
+        investmentSettings: {}
       };
       saveState(appState);
       populateCategoryAndAccountDropdowns();
