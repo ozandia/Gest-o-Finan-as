@@ -2757,3 +2757,167 @@ ul {
     padding: 8px;
   }
 }
+
+/* Ditado pelo teclado (alternativa ao reconhecimento de voz, ex.: iPhone) */
+.voice-dictation-box {
+  width: 100%;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.voice-dictation-label {
+  font-size: 0.85rem;
+  color: var(--text-muted, #8b93a7);
+}
+.voice-dictation-box.highlight .voice-dictation-label {
+  color: var(--primary, #6366f1);
+  font-weight: 700;
+}
+#voice-dictation-input {
+  width: 100%;
+  font-size: 16px; /* evita zoom automático no iPhone */
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+  background: #ffffff !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  caret-color: #000000;
+  resize: none;
+  font-family: inherit;
+}
+.voice-dictation-box.highlight #voice-dictation-input {
+  border-color: var(--primary, #6366f1);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+#btn-voice-dictation-parse { align-self: flex-end; }
+#voice-dictation-input::placeholder { color: #6b7280; -webkit-text-fill-color: #6b7280; }
+
+/* ==================== INVESTIMENTOS & LIBERDADE ==================== */
+.inv-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+.inv-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.inv-tab-btn i { width: 16px; height: 16px; }
+.inv-tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+.inv-tab-content { display: none; }
+.inv-tab-content.active { display: block; }
+
+.section-divider-title .inv-filter-row { margin-left: auto; }
+.section-divider-title:has(.inv-filter-row) { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.investment-item-card { cursor: pointer; }
+.inv-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.inv-tag {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--text-muted);
+}
+
+.inv-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.inv-bar-row { margin-bottom: 12px; }
+.inv-bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; margin-bottom: 4px; }
+.inv-bar-track { height: 8px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
+.inv-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+
+.inv-list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.85rem;
+}
+.inv-list-row:last-child { border-bottom: none; }
+.inv-mov-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.inv-mov-left i { width: 18px; height: 18px; flex-shrink: 0; }
+.inv-mov-right { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+.inv-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.inv-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  font-size: 0.78rem;
+}
+.inv-stat strong { font-size: 0.95rem; color: var(--text-main); }
+.inv-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.inv-detail-subtitle { margin: 18px 0 6px; font-size: 0.9rem; }
+
+.inv-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.inv-check input { margin-top: 2px; accent-color: var(--primary); }
+
+.inv-premises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.inv-premises label { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; color: var(--text-muted); }
+.inv-premises .form-input { padding: 6px 8px; }
+
+.free-progress-track { height: 14px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
+.free-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #10b981);
+  transition: width 0.5s ease;
+}
+.inv-scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.investment-item-card { gap: 12px; }
+.inv-left { min-width: 0; flex: 1; }
+.inv-badge-type { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .investment-item-card { flex-direction: column; align-items: stretch; padding: 12px 14px; }
+  .inv-right { justify-content: space-between; padding-left: 50px; }
+  .inv-values-group { align-items: flex-start; }
+  .inv-premises { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.simulator-layout-grid > * { min-width: 0; }
+@media (max-width: 900px) {
+  .simulator-layout-grid { grid-template-columns: 1fr; }
+}

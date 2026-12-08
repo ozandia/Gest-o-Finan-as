@@ -5,6 +5,10 @@
 let isOnline = true;
 let isCloudAvailable = false;
 let syncInterval = null;
+// IDs de lançamentos que a nuvem conhece: usados para enviar exclusões
+let knownCloudTxIds = new Set();
+
+const DOC_KEYS = ['budgets', 'goals', 'recurring', 'investments'];
 
 export function updateCloudStatusUI(status, label) {
   const statusEl = document.getElementById('cloud-sync-status');
@@ -62,8 +66,11 @@ export async function initCloudSync(appState, onStateChange) {
 
       // Se a nuvem tem dados, sincroniza para o appState
       if (cloudData) {
+        if (Array.isArray(cloudData.transactions)) {
+          knownCloudTxIds = new Set(cloudData.transactions.map((t) => t.id));
+        }
         if (Array.isArray(cloudData.transactions) && cloudData.transactions.length > 0) {
-          appState.transactions = cloudData.transactions;
+          appState.transactions = mergeLocalTxFields(cloudData.transactions, appState.transactions);
         } else if (appState.transactions && appState.transactions.length > 0) {
           // Se banco estiver vazio mas tivermos transações locais, envia para a nuvem
           syncFullStateToCloud(appState);
@@ -87,6 +94,9 @@ export async function initCloudSync(appState, onStateChange) {
         if (Array.isArray(cloudData.investments)) {
           appState.investments = cloudData.investments;
         }
+        if (cloudData.investmentSettings && typeof cloudData.investmentSettings === 'object') {
+          appState.investmentSettings = { ...(appState.investmentSettings || {}), ...cloudData.investmentSettings };
+        }
 
         // Salva cache localmente
         if (typeof localStorage !== 'undefined') {
@@ -97,6 +107,7 @@ export async function initCloudSync(appState, onStateChange) {
           localStorage.setItem('gestao_fin_goals_v3', JSON.stringify(appState.goals));
           localStorage.setItem('gestao_fin_recurring_v3', JSON.stringify(appState.recurring));
           localStorage.setItem('gestao_fin_investments_v3', JSON.stringify(appState.investments));
+          if (appState.investmentSettings) localStorage.setItem('gestao_fin_investment_settings_v1', JSON.stringify(appState.investmentSettings));
         }
 
         updateCloudStatusUI('online', 'Nuvem Conectada');
@@ -161,17 +172,22 @@ export async function syncFullStateToCloud(state) {
 
   try {
     updateCloudStatusUI('syncing', 'Sincronizando...');
-    await fetch('/api/state', {
+    const currentIds = new Set((state.transactions || []).map((t) => t.id));
+    const deletedTransactionIds = [...knownCloudTxIds].filter((id) => !currentIds.has(id));
+    const res = await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         transactions: state.transactions,
+        deletedTransactionIds,
         budgets: state.budgets,
         goals: state.goals,
         recurring: state.recurring,
-        investments: state.investments
+        investments: state.investments,
+        investmentSettings: state.investmentSettings
       })
     });
+    if (res.ok) knownCloudTxIds = currentIds;
     updateCloudStatusUI('online', 'Nuvem Conectada');
   } catch (err) {
     console.warn('Erro ao sincronizar estado completo com Postgres:', err);
@@ -193,17 +209,45 @@ function startCloudPolling(appState, onStateChange) {
         const json = await res.json();
         if (json && json.success && json.data) {
           const remoteTxs = json.data.transactions;
+          let changed = false;
           if (Array.isArray(remoteTxs)) {
             // Verificar se houve novas transações ou alterações
             if (remoteTxs.length !== appState.transactions.length || JSON.stringify(remoteTxs[0]) !== JSON.stringify(appState.transactions[0])) {
-              appState.transactions = remoteTxs;
-              if (onStateChange) onStateChange();
+              appState.transactions = mergeLocalTxFields(remoteTxs, appState.transactions);
+              knownCloudTxIds = new Set(remoteTxs.map((t) => t.id));
+              changed = true;
             }
           }
+          // Orçamentos, metas, recorrentes e investimentos alterados no outro celular
+          DOC_KEYS.forEach((key) => {
+            const remote = json.data[key];
+            if (Array.isArray(remote) && JSON.stringify(remote) !== JSON.stringify(appState[key] || [])) {
+              appState[key] = remote;
+              changed = true;
+            }
+          });
+          if (changed && onStateChange) onStateChange();
         }
       }
     } catch (e) {
       // Falha silenciosa de polling
     }
   }, 30000); // 30 segundos
+}
+
+/**
+ * A tabela de lançamentos da nuvem não guarda todos os campos (ex.: forma de pagamento,
+ * vínculo com investimento). Mantém esses campos do aparelho quando o lançamento é o mesmo.
+ */
+function mergeLocalTxFields(remoteTxs, localTxs) {
+  const localById = new Map((localTxs || []).map((t) => [t.id, t]));
+  return remoteTxs.map((tx) => {
+    const local = localById.get(tx.id);
+    if (!local) return tx;
+    const extra = {};
+    ['paymentMethod', 'investmentId'].forEach((k) => {
+      if (local[k] !== undefined && tx[k] === undefined) extra[k] = local[k];
+    });
+    return { ...tx, ...extra };
+  });
 }

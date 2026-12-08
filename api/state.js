@@ -1,5 +1,33 @@
 import { DEFAULT_CATEGORIES, DEFAULT_ACCOUNTS } from './init.js';
 
+// Coleções salvas como documento JSON (preserva todos os campos e as exclusões)
+const DOCUMENT_KEYS = ['budgets', 'goals', 'recurring', 'investments', 'investmentSettings'];
+
+async function ensureDocumentsTable(sql) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS app_documents (
+      key VARCHAR(64) PRIMARY KEY,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `;
+}
+
+async function readDocuments(sql) {
+  try {
+    await ensureDocumentsTable(sql);
+    const result = await sql`SELECT key, data FROM app_documents;`;
+    const docs = {};
+    result.rows.forEach((r) => {
+      docs[r.key] = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+    });
+    return docs;
+  } catch (err) {
+    console.warn('Falha ao ler app_documents:', err.message);
+    return {};
+  }
+}
+
 export default async function handler(req, res) {
   // CORS Headers para requisições
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -45,10 +73,12 @@ export default async function handler(req, res) {
             transactions: [],
             categories: DEFAULT_CATEGORIES,
             accounts: DEFAULT_ACCOUNTS,
-            budgets: [],
-            goals: [],
-            recurring: [],
-            investments: []
+            // null = manter o que já está salvo no aparelho
+            budgets: null,
+            goals: null,
+            recurring: null,
+            investments: null,
+            investmentSettings: null
           }
         });
       }
@@ -134,17 +164,30 @@ export default async function handler(req, res) {
         person: r.person
       }));
 
-      // 7. Buscar Investimentos
-      const invResult = await sql`SELECT * FROM investments;`;
-      const investments = invResult.rows.map(r => ({
-        id: r.id,
-        type: r.type,
-        name: r.name,
-        institution: r.institution,
-        amount: parseFloat(r.amount || 0),
-        date: r.date,
-        returnRate: r.return_rate
-      }));
+      // 7. Buscar Investimentos (tabela antiga, usada só se ainda não houver documento)
+      let legacyInvestments = [];
+      try {
+        const invResult = await sql`SELECT * FROM investments;`;
+        legacyInvestments = invResult.rows.map(r => ({
+          id: r.id,
+          type: r.type,
+          name: r.name,
+          institution: r.institution,
+          currentAmount: parseFloat(r.amount || 0),
+          createdAt: r.date,
+          indexer: 'estimada',
+          rate: parseFloat(r.return_rate || 0) || 0
+        }));
+      } catch (e) {
+        legacyInvestments = [];
+      }
+
+      // 8. Documentos JSON (fonte principal para orçamentos, metas, recorrentes e investimentos)
+      const docs = await readDocuments(sql);
+      const pick = (key, legacy) => {
+        if (docs[key] !== undefined) return docs[key];
+        return Array.isArray(legacy) && legacy.length > 0 ? legacy : null; // null = manter dados do aparelho
+      };
 
       return res.status(200).json({
         success: true,
@@ -153,10 +196,11 @@ export default async function handler(req, res) {
           transactions,
           categories,
           accounts,
-          budgets,
-          goals,
-          recurring,
-          investments
+          budgets: pick('budgets', budgets),
+          goals: pick('goals', goals),
+          recurring: pick('recurring', recurring),
+          investments: pick('investments', legacyInvestments),
+          investmentSettings: docs.investmentSettings || null
         }
       });
     } catch (error) {
@@ -170,7 +214,28 @@ export default async function handler(req, res) {
 
   if (req.method === 'POST') {
     try {
-      const { transactions, budgets, goals, recurring, investments } = req.body || {};
+      const body = req.body || {};
+      const { transactions, deletedTransactionIds } = body;
+
+      // Exclusões de lançamentos feitas no aparelho
+      if (Array.isArray(deletedTransactionIds)) {
+        for (const id of deletedTransactionIds) {
+          if (typeof id === 'string' && id) await sql`DELETE FROM transactions WHERE id = ${id};`;
+        }
+      }
+
+      // Coleções salvas como documento
+      await ensureDocumentsTable(sql);
+      for (const key of DOCUMENT_KEYS) {
+        const value = body[key];
+        if (value === undefined || value === null) continue;
+        const json = JSON.stringify(value);
+        await sql`
+          INSERT INTO app_documents (key, data, updated_at)
+          VALUES (${key}, ${json}::jsonb, NOW())
+          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW();
+        `;
+      }
 
       // Sincronização em lote de transações
       if (Array.isArray(transactions)) {

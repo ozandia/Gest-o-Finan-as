@@ -142,7 +142,7 @@
           <li class="nav-item">
             <a href="#projections" class="nav-link" data-view="projections">
               <i data-lucide="trending-up"></i>
-              <span>Simulador Liberdade</span>
+              <span>Investimentos</span>
             </a>
           </li>
           <li class="nav-item">
@@ -920,12 +920,12 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 10: SIMULADOR DE LIBERDADE FINANCEIRA & INVESTIMENTOS ==================== -->
+        <!-- ==================== VIEW 10: INVESTIMENTOS & SIMULADOR DE LIBERDADE ==================== -->
         <section class="view-section" id="view-projections">
           <div class="view-header">
             <div>
-              <h1 class="view-title">Simulador de Liberdade & Investimentos</h1>
-              <p class="view-subtitle">Cadastre os investimentos da Família Martins e simule o crescimento patrimonial com juros compostos</p>
+              <h1 class="view-title">Investimentos & Liberdade Financeira</h1>
+              <p class="view-subtitle">Registre os investimentos da Família Martins, acompanhe a renda passiva e simule a independência financeira</p>
             </div>
             <div class="header-actions">
               <button class="btn btn-primary" id="btn-open-new-investment">
@@ -935,114 +935,199 @@
             </div>
           </div>
 
-          <!-- KPIs da Carteira e Simulação -->
-          <div class="kpi-grid">
-            <div class="card kpi-card">
-              <div class="kpi-icon-wrapper bg-success-soft text-success">
-                <i data-lucide="wallet"></i>
-              </div>
-              <div class="kpi-content">
-                <span class="kpi-title">Total Investido (Carteira)</span>
-                <h2 class="kpi-value money-value text-success font-bold" id="kpi-investments-total">R$ 0,00</h2>
-                <span class="kpi-badge">Patrimônio em ativos da família</span>
-              </div>
-            </div>
-
-            <div class="card kpi-card">
-              <div class="kpi-icon-wrapper bg-primary-soft text-primary">
-                <i data-lucide="percent"></i>
-              </div>
-              <div class="kpi-content">
-                <span class="kpi-title">Rentabilidade Ponderada</span>
-                <h2 class="kpi-value font-mono font-bold text-primary" id="kpi-investments-yield">0.0% a.a.</h2>
-                <span class="kpi-badge">Média da carteira</span>
-              </div>
-            </div>
-
-            <div class="card kpi-card">
-              <div class="kpi-icon-wrapper bg-info-soft text-info">
-                <i data-lucide="coins"></i>
-              </div>
-              <div class="kpi-content">
-                <span class="kpi-title">Renda Passiva Estimada</span>
-                <h2 class="kpi-value money-value text-info font-bold" id="proj-kpi-passive-income">R$ 0,00/mês</h2>
-                <span class="kpi-badge">Rendimento mensal atual</span>
-              </div>
-            </div>
-
-            <div class="card kpi-card">
-              <div class="kpi-icon-wrapper bg-warning-soft text-warning">
-                <i data-lucide="trending-up"></i>
-              </div>
-              <div class="kpi-content">
-                <span class="kpi-title">Patrimônio Futuro (Simulado)</span>
-                <h2 class="kpi-value money-value text-warning font-bold" id="proj-kpi-final-total">R$ 0,00</h2>
-                <span class="kpi-badge">Ao final do prazo selecionado</span>
-              </div>
-            </div>
+          <!-- Abas -->
+          <div class="inv-tabs" role="tablist">
+            <button type="button" class="inv-tab-btn active" data-inv-tab="inv-tab-portfolio" role="tab">
+              <i data-lucide="wallet"></i> Meus Investimentos
+            </button>
+            <button type="button" class="inv-tab-btn" data-inv-tab="inv-tab-freedom" role="tab">
+              <i data-lucide="flag"></i> Simulador de Liberdade
+            </button>
           </div>
 
-          <!-- Carteira de Investimentos Cadastrados -->
-          <div class="section-divider-title" style="margin-top: 24px;">
-            <h3>Carteira de Investimentos da Família Martins</h3>
-          </div>
-          <div class="card">
-            <div class="card-body">
-              <div class="investments-portfolio-list" id="investments-portfolio-list">
-                <!-- Inserido dinamicamente via JS -->
+          <!-- ===== ABA 1: MEUS INVESTIMENTOS ===== -->
+          <div class="inv-tab-content active" id="inv-tab-portfolio">
+            <div class="kpi-grid">
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-success-soft text-success"><i data-lucide="wallet"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Patrimônio Investido</span>
+                  <h2 class="kpi-value money-value text-success font-bold" id="kpi-investments-total">R$ 0,00</h2>
+                  <span class="kpi-badge" id="kpi-investments-count">0 ativos</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-primary-soft text-primary"><i data-lucide="badge-dollar-sign"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Lucro da Carteira</span>
+                  <h2 class="kpi-value money-value font-bold" id="kpi-investments-profit">R$ 0,00</h2>
+                  <span class="kpi-badge" id="kpi-investments-contributed">Aportado: R$ 0,00</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-info-soft text-info"><i data-lucide="coins"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Renda Passiva (12 meses)</span>
+                  <h2 class="kpi-value money-value text-info font-bold" id="proj-kpi-passive-income">R$ 0,00/mês</h2>
+                  <span class="kpi-badge" id="kpi-passive-month">Este mês: R$ 0,00</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-warning-soft text-warning"><i data-lucide="shield"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Reserva de Emergência</span>
+                  <h2 class="kpi-value money-value text-warning font-bold" id="kpi-emergency-total">R$ 0,00</h2>
+                  <span class="kpi-badge" id="kpi-emergency-progress">Meta: 6 meses de custo</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- Simulador Interativo de Cenários Futuros -->
-          <div class="section-divider-title" style="margin-top: 28px;">
-            <h3>Simulador de Cenários & Independência Financeira</h3>
-          </div>
-          <div class="simulator-layout-grid">
-            <!-- Painel de Sliders / Parâmetros -->
+            <div class="section-divider-title" style="margin-top: 24px;">
+              <h3>Carteira da Família Martins</h3>
+              <div class="inv-filter-row">
+                <select id="inv-filter-person" class="custom-select">
+                  <option value="all">👥 Todos os titulares</option>
+                  <option value="Ju">👩 Ju</option>
+                  <option value="Ozi">👩 Ozi</option>
+                  <option value="Ambos">👥 Ambos</option>
+                </select>
+              </div>
+            </div>
             <div class="card">
-              <div class="card-header">
-                <h3 class="card-title">Parâmetros da Simulação</h3>
-              </div>
               <div class="card-body">
-                <div class="slider-group">
-                  <div class="slider-header">
-                    <label>Aporte Mensal Adicional</label>
-                    <strong class="font-mono text-primary" id="proj-val-deposit">R$ 0,00</strong>
-                  </div>
-                  <input type="range" id="proj-slider-deposit" min="0" max="5000" step="50" value="0" class="custom-slider">
-                  <div class="slider-ticks"><span>R$ 0</span><span>R$ 2.500</span><span>R$ 5.000</span></div>
-                </div>
+                <div class="investments-portfolio-list" id="investments-portfolio-list"></div>
+              </div>
+            </div>
 
-                <div class="slider-group" style="margin-top: 18px;">
-                  <div class="slider-header">
-                    <label>Rentabilidade Anual Estimada (CDI/CDB/FIIs)</label>
-                    <strong class="font-mono text-success" id="proj-val-rate">0.0% a.a.</strong>
-                  </div>
-                  <input type="range" id="proj-slider-rate" min="0" max="20" step="0.5" value="0" class="custom-slider">
-                  <div class="slider-ticks"><span>0% a.a.</span><span>10% a.a.</span><span>20% a.a.</span></div>
-                </div>
+            <div class="inv-dashboard-grid">
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Distribuição por Tipo de Ativo</h3></div>
+                <div class="card-body"><div class="inv-bars" id="inv-alloc-type"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Por Titular</h3></div>
+                <div class="card-body"><div class="inv-bars" id="inv-alloc-person"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Por Instituição</h3></div>
+                <div class="card-body"><div class="inv-bars" id="inv-alloc-institution"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Próximos Vencimentos</h3></div>
+                <div class="card-body"><div id="inv-maturities"></div></div>
+              </div>
+            </div>
 
-                <div class="slider-group" style="margin-top: 18px;">
-                  <div class="slider-header">
-                    <label>Prazo de Simulação</label>
-                    <strong class="font-mono text-warning" id="proj-val-months">0 meses (0 anos)</strong>
-                  </div>
-                  <input type="range" id="proj-slider-months" min="0" max="60" step="1" value="0" class="custom-slider">
-                  <div class="slider-ticks"><span>0 meses</span><span>2.5 anos</span><span>5 anos</span></div>
+            <div class="card" style="margin-top: 16px;">
+              <div class="card-header"><h3 class="card-title">Últimas Movimentações</h3></div>
+              <div class="card-body"><div id="inv-recent-movements"></div></div>
+            </div>
+          </div>
+
+          <!-- ===== ABA 2: SIMULADOR DE LIBERDADE ===== -->
+          <div class="inv-tab-content" id="inv-tab-freedom">
+            <div class="kpi-grid">
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-danger-soft text-danger"><i data-lucide="shopping-cart"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Custo de Vida Mensal</span>
+                  <h2 class="kpi-value money-value font-bold" id="free-kpi-cost">R$ 0,00</h2>
+                  <span class="kpi-badge" id="free-kpi-cost-src">Média das despesas</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-warning-soft text-warning"><i data-lucide="flag"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Número da Liberdade</span>
+                  <h2 class="kpi-value money-value text-warning font-bold" id="free-kpi-number">R$ 0,00</h2>
+                  <span class="kpi-badge" id="free-kpi-number-sub">Patrimônio necessário</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-success-soft text-success"><i data-lucide="percent"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Caminho Percorrido</span>
+                  <h2 class="kpi-value font-mono font-bold text-success" id="free-kpi-progress">0%</h2>
+                  <span class="kpi-badge" id="free-kpi-coverage">Renda passiva cobre 0% das despesas</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-icon-wrapper bg-primary-soft text-primary"><i data-lucide="calendar-check"></i></div>
+                <div class="kpi-content">
+                  <span class="kpi-title">Liberdade Estimada</span>
+                  <h2 class="kpi-value font-bold text-primary" id="free-kpi-date">—</h2>
+                  <span class="kpi-badge" id="free-kpi-date-sub">Cenário moderado</span>
                 </div>
               </div>
             </div>
 
-            <!-- Gráfico de Projeção -->
-            <div class="card chart-card">
-              <div class="card-header">
-                <h3 class="card-title">Curva de Crescimento Patrimonial</h3>
-              </div>
-              <div class="card-body" style="height: 320px;">
-                <canvas id="projectionChart"></canvas>
+            <div class="card" style="margin-top: 16px;">
+              <div class="card-body">
+                <div class="free-progress-track"><div class="free-progress-fill" id="free-progress-fill" style="width:0%"></div></div>
+                <p class="text-muted" style="font-size: 0.82rem; margin-top: 8px;" id="free-progress-text"></p>
               </div>
             </div>
+
+            <div class="simulator-layout-grid" style="margin-top: 16px;">
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Parâmetros</h3></div>
+                <div class="card-body">
+                  <div class="slider-group">
+                    <div class="slider-header">
+                      <label>Aporte Mensal</label>
+                      <strong class="font-mono text-primary" id="proj-val-deposit">R$ 0,00</strong>
+                    </div>
+                    <input type="range" id="proj-slider-deposit" min="0" max="20000" step="50" value="0" class="custom-slider">
+                    <div class="slider-ticks"><span>R$ 0</span><span>R$ 10 mil</span><span>R$ 20 mil</span></div>
+                    <small class="text-muted" id="proj-deposit-hint"></small>
+                  </div>
+                  <div class="slider-group" style="margin-top: 16px;">
+                    <div class="slider-header">
+                      <label>Rentabilidade Real (acima da inflação)</label>
+                      <strong class="font-mono text-success" id="proj-val-rate">0.0% a.a.</strong>
+                    </div>
+                    <input type="range" id="proj-slider-rate" min="0" max="12" step="0.25" value="5" class="custom-slider">
+                    <div class="slider-ticks"><span>0%</span><span>6%</span><span>12%</span></div>
+                    <small class="text-muted" id="proj-rate-hint"></small>
+                  </div>
+                  <div class="slider-group" style="margin-top: 16px;">
+                    <div class="slider-header">
+                      <label>Taxa de Retirada Segura</label>
+                      <strong class="font-mono text-warning" id="proj-val-withdraw">4.0% a.a.</strong>
+                    </div>
+                    <input type="range" id="proj-slider-withdraw" min="3" max="8" step="0.25" value="4" class="custom-slider">
+                    <div class="slider-ticks"><span>3%</span><span>5,5%</span><span>8%</span></div>
+                    <small class="text-muted">Quanto da carteira vocês retiram por ano para viver de renda.</small>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-free-use-real" style="margin-top: 12px;">
+                    <i data-lucide="rotate-ccw"></i> Usar aporte e rentabilidade reais da carteira
+                  </button>
+                  <div class="form-row-2" style="margin-top: 16px;">
+                    <div class="form-group">
+                      <label class="form-label">Custo de vida desejado (R$/mês)</label>
+                      <input type="number" step="50" min="0" id="free-custom-cost" placeholder="Usar média real" class="form-input">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Premissas de mercado (% a.a.)</label>
+                      <div class="inv-premises">
+                        <label>CDI <input type="number" step="0.05" min="0" id="free-cdi" class="form-input"></label>
+                        <label>Selic <input type="number" step="0.05" min="0" id="free-selic" class="form-input"></label>
+                        <label>IPCA <input type="number" step="0.05" min="0" id="free-ipca" class="form-input"></label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card chart-card">
+                <div class="card-header"><h3 class="card-title">Caminho até a Liberdade (valores de hoje)</h3></div>
+                <div class="card-body" style="height: 320px;">
+                  <canvas id="projectionChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="inv-scenarios-grid" id="free-scenarios"></div>
           </div>
         </section>
 
@@ -1849,69 +1934,220 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: NOVO INVESTIMENTO ==================== -->
+  <!-- ==================== MODAL: NOVO / EDITAR INVESTIMENTO ==================== -->
   <div class="modal-backdrop" id="modal-investment" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
         <div class="modal-title-group">
-          <h3 class="modal-title">Novo Investimento / Aplicação</h3>
-          <p class="modal-subtitle">Cadastre CDBs, Tesouro, FIIs ou Ações da Família Martins</p>
+          <h3 class="modal-title" id="inv-modal-title">Novo Investimento</h3>
+          <p class="modal-subtitle">CDB, LCI/LCA, Tesouro, Caixinha, FII, Ações, ETF, Cripto ou Previdência</p>
         </div>
         <button class="btn-close-modal" id="btn-close-investment-modal" aria-label="Fechar"><i data-lucide="x"></i></button>
       </div>
 
       <form id="form-new-investment" class="modal-form">
-        <div class="form-group">
-          <label class="form-label">Nome do Investimento / Ativo</label>
-          <input type="text" id="inv-name" placeholder="Ex: CDB C6 110% CDI, Caixinha Nubank, Tesouro IPCA+, FII HGLG11" required class="form-input">
-        </div>
-
+        <input type="hidden" id="inv-id">
         <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label">Instituição / Corretora / Banco</label>
-            <input type="text" id="inv-institution" placeholder="Ex: C6 Bank, Nubank, Mercado Pago, XP" class="form-input" required>
-          </div>
           <div class="form-group">
             <label class="form-label">Tipo de Ativo</label>
-            <select id="inv-type" class="custom-select" required>
-              <option value="renda_fixa">🛡️ Renda Fixa (CDB / LCI / LCA / Tesouro)</option>
-              <option value="fii">🏢 Fundo Imobiliário (FII)</option>
-              <option value="acoes">📈 Ações & Renda Variável</option>
-              <option value="previdencia">🏦 Previdência Privada</option>
-              <option value="outros">💎 Outros Investimentos</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label">Valor Investido Atual (R$)</label>
-            <input type="number" step="0.01" min="0" id="inv-amount" placeholder="Ex: 5000.00" required class="form-input">
+            <select id="inv-type" class="custom-select" required></select>
           </div>
           <div class="form-group">
-            <label class="form-label">Aporte Mensal Previsto (R$)</label>
-            <input type="number" step="0.01" min="0" id="inv-monthly-deposit" placeholder="Ex: 300.00" class="form-input">
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label">Rentabilidade Estimada (% a.a.)</label>
-            <input type="number" step="0.1" min="0" max="100" id="inv-annual-yield" placeholder="Ex: 11.5" required class="form-input">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Titular / Responsável</label>
+            <label class="form-label">Titular</label>
             <select id="inv-person" class="custom-select">
-              <option value="Ambos">👥 Ambos / Família Martins</option>
+              <option value="Ambos">👥 Ambos / Família</option>
               <option value="Ju">👩 Ju</option>
               <option value="Ozi">👩 Ozi</option>
             </select>
           </div>
         </div>
 
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Nome do Investimento</label>
+            <input type="text" id="inv-name" placeholder="Ex: CDB C6 110% CDI, HGLG11" required class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Instituição / Corretora</label>
+            <input type="text" id="inv-institution" list="inv-institution-list" placeholder="Ex: C6 Bank, Nubank, XP" class="form-input">
+            <datalist id="inv-institution-list">
+              <option value="C6 Bank"></option><option value="Nubank"></option><option value="Mercado Pago"></option>
+              <option value="XP Investimentos"></option><option value="Rico"></option><option value="BTG Pactual"></option>
+              <option value="Inter"></option><option value="Tesouro Direto"></option><option value="Banco do Brasil"></option>
+              <option value="Caixa"></option><option value="Itaú"></option><option value="Bradesco"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <!-- Rentabilidade -->
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Indexador</label>
+            <select id="inv-indexer" class="custom-select">
+              <option value="cdi">% do CDI</option>
+              <option value="selic">Selic + taxa</option>
+              <option value="ipca">IPCA + taxa</option>
+              <option value="prefixado">Prefixado</option>
+              <option value="estimada">Estimativa própria (renda variável)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" id="inv-rate-label">Taxa (% do CDI)</label>
+            <input type="number" step="0.01" min="0" id="inv-rate" placeholder="Ex: 110" class="form-input">
+            <small class="text-muted" id="inv-rate-preview"></small>
+          </div>
+        </div>
+
+        <div class="form-row-2 inv-fixed-only">
+          <div class="form-group">
+            <label class="form-label">Vencimento (opcional)</label>
+            <input type="date" id="inv-maturity" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Liquidez</label>
+            <select id="inv-liquidity" class="custom-select">
+              <option value="diaria">Diária</option>
+              <option value="vencimento">Só no vencimento</option>
+              <option value="d30">Até 30 dias</option>
+              <option value="d90">Mais de 30 dias</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2 inv-variable-only">
+          <div class="form-group">
+            <label class="form-label">Ticker / Código</label>
+            <input type="text" id="inv-ticker" placeholder="Ex: HGLG11, ITSA4, IVVB11" class="form-input" style="text-transform: uppercase;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantidade de cotas / ações</label>
+            <input type="number" step="0.00000001" min="0" id="inv-quantity" placeholder="Ex: 10" class="form-input">
+          </div>
+        </div>
+
+        <!-- Valores (somente no cadastro) -->
+        <div class="form-row-2 inv-new-only">
+          <div class="form-group">
+            <label class="form-label">Valor aplicado (R$)</label>
+            <input type="number" step="0.01" min="0" id="inv-amount" placeholder="Ex: 5000.00" class="form-input input-money">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Saldo atual (R$)</label>
+            <input type="number" step="0.01" min="0" id="inv-current" placeholder="Igual ao aplicado" class="form-input input-money">
+          </div>
+        </div>
+        <div class="form-row-2 inv-new-only">
+          <div class="form-group">
+            <label class="form-label">Data da aplicação</label>
+            <input type="date" id="inv-start-date" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Saiu de qual conta?</label>
+            <select id="inv-start-account" class="custom-select"></select>
+          </div>
+        </div>
+        <label class="inv-check inv-new-only">
+          <input type="checkbox" id="inv-start-register-tx">
+          <span>Lançar a aplicação como despesa "Investimentos" nessa conta (deixe desmarcado para dinheiro que já estava investido)</span>
+        </label>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Aporte mensal planejado (R$)</label>
+            <input type="number" step="0.01" min="0" id="inv-monthly-deposit" placeholder="Ex: 300.00" class="form-input input-money">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Observação</label>
+            <input type="text" id="inv-notes" placeholder="Opcional" class="form-input">
+          </div>
+        </div>
+        <label class="inv-check">
+          <input type="checkbox" id="inv-emergency">
+          <span>🛡️ Faz parte da reserva de emergência</span>
+        </label>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="btn-cancel-investment">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Salvar Investimento</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-investment">Salvar Investimento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DETALHES DO INVESTIMENTO ==================== -->
+  <div class="modal-backdrop" id="modal-investment-detail" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 class="modal-title" id="inv-detail-title">Investimento</h3>
+          <p class="modal-subtitle" id="inv-detail-sub"></p>
+        </div>
+        <button class="btn-close-modal" data-close-modal="modal-investment-detail" aria-label="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-form">
+        <div class="inv-detail-stats" id="inv-detail-stats"></div>
+        <div class="inv-detail-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-mov="aporte"><i data-lucide="plus-circle"></i> Aporte</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-mov="resgate"><i data-lucide="minus-circle"></i> Resgate</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-mov="rendimento"><i data-lucide="coins"></i> Rendimento</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-mov="atualizacao"><i data-lucide="refresh-cw"></i> Atualizar saldo</button>
+        </div>
+        <h4 class="inv-detail-subtitle">Histórico de movimentações</h4>
+        <div id="inv-detail-movements"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-inv-delete"><i data-lucide="trash-2"></i> Excluir</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-inv-edit"><i data-lucide="pencil"></i> Editar dados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MOVIMENTAÇÃO DO INVESTIMENTO ==================== -->
+  <div class="modal-backdrop" id="modal-investment-movement" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 class="modal-title" id="inv-mov-title">Aporte</h3>
+          <p class="modal-subtitle" id="inv-mov-sub"></p>
+        </div>
+        <button class="btn-close-modal" data-close-modal="modal-investment-movement" aria-label="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <form id="form-investment-movement" class="modal-form">
+        <input type="hidden" id="inv-mov-type">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" id="inv-mov-amount-label">Valor (R$)</label>
+            <input type="number" step="0.01" min="0" id="inv-mov-amount" required class="form-input input-money" placeholder="0,00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Data</label>
+            <input type="date" id="inv-mov-date" required class="form-input">
+          </div>
+        </div>
+        <div class="form-group inv-mov-credit-row">
+          <label class="form-label">O rendimento foi...</label>
+          <select id="inv-mov-credit" class="custom-select">
+            <option value="conta">Pago na conta (dividendo, JCP, juros)</option>
+            <option value="reinvestido">Reinvestido no próprio ativo</option>
+          </select>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group inv-mov-account-group">
+            <label class="form-label" id="inv-mov-account-label">Conta</label>
+            <select id="inv-mov-account" class="custom-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Observação</label>
+            <input type="text" id="inv-mov-note" placeholder="Opcional" class="form-input">
+          </div>
+        </div>
+        <label class="inv-check inv-mov-account-row">
+          <input type="checkbox" id="inv-mov-register-tx" checked>
+          <span id="inv-mov-register-label">Registrar também nos lançamentos da conta</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-investment-movement">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
         </div>
       </form>
     </div>
@@ -1950,6 +2186,17 @@
         <div class="voice-transcript-card">
           <div class="transcript-badge"><i data-lucide="sparkles"></i> Transcrição da Fala</div>
           <p id="voice-live-transcript" class="live-transcript-text">"Diga seu lançamento..."</p>
+        </div>
+
+        <!-- Alternativa: ditado pelo teclado (funciona em qualquer navegador, inclusive iPhone) -->
+        <div class="voice-dictation-box" id="voice-dictation-box">
+          <label for="voice-dictation-input" class="voice-dictation-label" id="voice-dictation-label">
+            Ou escreva / dite pelo teclado <i data-lucide="mic" style="width:14px;height:14px;vertical-align:-2px;"></i>
+          </label>
+          <textarea id="voice-dictation-input" rows="2" placeholder='Ex: "Ju falando, gastei 80 reais no mercado no débito"' autocomplete="off" autocorrect="on" enterkeyhint="done"></textarea>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-voice-dictation-parse">
+            <i data-lucide="wand-2"></i> Interpretar lançamento
+          </button>
         </div>
       </div>
 
