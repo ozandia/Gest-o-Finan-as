@@ -3,7 +3,7 @@
  * - Arquivos do app ficam em cache para abrir sem internet
  * - /api/* sempre vai para a rede (sincronização com o banco)
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const APP_CACHE = `app-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const APP_SHELL = [
@@ -16,6 +16,7 @@ const APP_SHELL = [
   '/modules/charts.js',
   '/modules/cloud_sync.js',
   '/modules/goals.js',
+  '/modules/import_b3.js',
   '/modules/import_receipt.js',
   '/modules/import_spreadsheet.js',
   '/modules/installments.js',

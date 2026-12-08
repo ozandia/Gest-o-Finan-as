@@ -21,6 +21,7 @@ import { initRecurringCalendar, renderCalendar } from './recurring_calendar.js';
 import { initInstallments, renderInvoicesView } from './installments.js';
 import { initProjections, renderInvestmentsList, openNewInvestmentModal } from './projections.js';
 import { initCloudSync } from './cloud_sync.js';
+import { initB3Import } from './import_b3.js';
 
 // Estado Global da Aplicação
 let appState = {
@@ -58,6 +59,7 @@ function initApp() {
   initRecurringCalendar(appState, () => refreshAllViews());
   initInstallments(appState, () => refreshAllViews());
   initProjections(appState, () => refreshAllViews());
+  initB3Import(() => appState, () => refreshAllViews());
   populateCategoryAndAccountDropdowns();
 
   refreshAllViews();
