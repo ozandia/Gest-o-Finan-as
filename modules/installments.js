@@ -44,6 +44,22 @@ export function createInstallmentPurchase(data, state) {
   showToast(`Compra parcelada em ${numInstallments}x de ${formatCurrency(installmentVal)} cadastrada!`, 'success');
 }
 
+const INST_RE = /\s*\(\s*(\d+)\s*\/\s*(\d+)\s*\)\s*$/;
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Local da compra e "parcela x de y" a partir da transação (campos ou descrição "Loja (3/10)") */
+export function parseInstallment(t) {
+  const desc = String(t.desc || '');
+  const m = desc.match(INST_RE);
+  const name = desc.replace(INST_RE, '').trim() || 'Sem descrição';
+  const index = Number(t.installmentIndex) || (m ? Number(m[1]) : 0);
+  const total = Number(t.installmentTotal) || (m ? Number(m[2]) : 0);
+  return { name, index, total, isInstallment: total > 1 };
+}
+
 /**
  * Renderiza o Painel de Faturas e Parcelas Futuras
  */
@@ -56,123 +72,130 @@ export function renderInvoicesView(state, onStateChange) {
   if (!container) return;
 
   const { transactions, accounts } = state;
-  const cardAccounts = accounts.filter(a => a.id.includes('c6') || a.id.includes('nubank') || a.id.includes('mercado') || a.type === 'checking' || a.type === 'credit');
+  const accountName = id => accounts.find(a => a.id === id)?.name || 'Sem conta';
+  // Entra na fatura: despesa no crédito (ou, sem forma de pagamento informada, em conta de cartão)
+  const isCardTx = t => {
+    if (t.type !== 'expense' || !t.date) return false;
+    if (t.paymentMethod) return t.paymentMethod === 'credit';
+    return accounts.find(a => a.id === t.accountId)?.type === 'credit' ||
+      ['acc_c6', 'acc_mercadopago', 'acc_nubank'].includes(t.accountId);
+  };
 
-  // Calcular projeção de faturas para os próximos 6 meses
   const now = new Date();
   const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const projectedMonths = [];
+  const keyOf = (y, mIdx) => `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+  const labelOf = key => { const [y, m] = key.split('-').map(Number); return `${monthNames[m - 1]}/${y}`; };
+  const currentKey = keyOf(now.getFullYear(), now.getMonth());
+  const cardTxs = transactions.filter(isCardTx);
 
+  const projectedMonths = [];
   for (let m = 0; m < 6; m++) {
     const d = new Date(now.getFullYear(), now.getMonth() + m, 1);
-    const y = d.getFullYear();
-    const monthIdx = d.getMonth();
-    const monthLabel = `${monthNames[monthIdx]}/${y}`;
-
-    // Somar gastos de cartão deste mês
-    const monthTxs = transactions.filter(t => {
-      if (t.type !== 'expense' || !t.date) return false;
-      const [tY, tM] = t.date.split('-').map(Number);
-      return tY === y && (tM - 1) === monthIdx;
-    });
-
-    const c6Total = monthTxs.filter(t => t.accountId === 'acc_c6').reduce((s, t) => s + Number(t.amount || 0), 0);
-    const mpTotal = monthTxs.filter(t => t.accountId === 'acc_mercadopago').reduce((s, t) => s + Number(t.amount || 0), 0);
-    const nuTotal = monthTxs.filter(t => t.accountId === 'acc_nubank').reduce((s, t) => s + Number(t.amount || 0), 0);
-    const monthGrandTotal = c6Total + mpTotal + nuTotal;
-
+    const key = keyOf(d.getFullYear(), d.getMonth());
+    const monthTxs = cardTxs.filter(t => t.date.slice(0, 7) === key);
+    const byAccount = {};
+    monthTxs.forEach(t => { byAccount[t.accountId] = (byAccount[t.accountId] || 0) + Number(t.amount || 0); });
+    const items = monthTxs
+      .map(t => ({ ...parseInstallment(t), amount: Number(t.amount || 0), account: accountName(t.accountId) }))
+      .sort((a, b) => b.amount - a.amount);
     projectedMonths.push({
-      monthLabel,
+      monthLabel: labelOf(key),
       isCurrent: m === 0,
-      c6Total,
-      mpTotal,
-      nuTotal,
-      monthGrandTotal,
-      txCount: monthTxs.length
+      byAccount,
+      items,
+      monthGrandTotal: items.reduce((s, i) => s + i.amount, 0)
     });
   }
 
-  // Atualizar KPIs de faturas
   const totalCommitted = projectedMonths.reduce((sum, p) => sum + p.monthGrandTotal, 0);
   if (kpiCommittedLimit) kpiCommittedLimit.textContent = formatCurrency(totalCommitted);
   if (kpiNextMonthInvoice && projectedMonths[1]) {
     kpiNextMonthInvoice.textContent = formatCurrency(projectedMonths[1].monthGrandTotal);
   }
 
-  // Renderizar Cartões de Projeção Mês a Mês
-  container.innerHTML = projectedMonths.map(p => `
+  container.innerHTML = projectedMonths.map(p => {
+    const banks = Object.entries(p.byAccount).filter(([, v]) => v > 0);
+    return `
     <div class="card invoice-month-card ${p.isCurrent ? 'current-month-border' : ''}">
       <div class="invoice-month-header">
         <div>
           <h4>${p.monthLabel}</h4>
-          <span class="text-muted" style="font-size: 0.75rem;">${p.isCurrent ? '🟡 Fatura Atual' : '📅 Projeção Futura'}</span>
+          <span class="text-muted" style="font-size: 0.75rem;">${p.isCurrent ? 'Fatura atual' : 'Projeção futura'} · ${p.items.length} ${p.items.length === 1 ? 'lançamento' : 'lançamentos'}</span>
         </div>
         <span class="font-mono font-bold invoice-total-badge ${p.monthGrandTotal > 0 ? 'text-danger' : 'text-muted'}">
           ${formatCurrency(p.monthGrandTotal)}
         </span>
       </div>
-      <div class="invoice-banks-breakdown">
-        <div class="invoice-bank-row">
-          <span>⬛ C6 Bank</span>
-          <strong class="font-mono">${formatCurrency(p.c6Total)}</strong>
-        </div>
-        <div class="invoice-bank-row">
-          <span>🟦 Mercado Pago</span>
-          <strong class="font-mono">${formatCurrency(p.mpTotal)}</strong>
-        </div>
-        <div class="invoice-bank-row">
-          <span>🟪 Nubank</span>
-          <strong class="font-mono">${formatCurrency(p.nuTotal)}</strong>
-        </div>
+      ${p.items.length ? `
+      <div class="invoice-items">
+        ${p.items.map(i => `
+          <div class="invoice-item-row">
+            <span class="invoice-item-name" title="${escapeHtml(i.name)}">${escapeHtml(i.name)}</span>
+            <span class="invoice-item-parcel ${i.isInstallment ? '' : 'avista'}">${i.isInstallment ? `${i.index}/${i.total}` : 'à vista'}</span>
+            <strong class="font-mono">${formatCurrency(i.amount)}</strong>
+          </div>`).join('')}
       </div>
-    </div>
-  `).join('');
+      ${banks.length > 1 ? `<div class="invoice-banks-breakdown">${banks.map(([id, v]) => `
+        <div class="invoice-bank-row"><span>${escapeHtml(accountName(id))}</span><strong class="font-mono">${formatCurrency(v)}</strong></div>`).join('')}
+      </div>` : ''}` : '<p class="text-muted" style="font-size:0.8rem;margin:0;">Nada lançado no cartão neste mês.</p>'}
+    </div>`;
+  }).join('');
 
-  // Identificar Planos de Compras Parceladas Ativos
+  // Planos de compras parceladas em andamento (do mês atual em diante)
   if (activePlansContainer) {
-    const installmentTxs = transactions.filter(t => t.installmentGroupId);
     const groupsMap = {};
-
-    installmentTxs.forEach(t => {
-      if (!groupsMap[t.installmentGroupId]) {
-        groupsMap[t.installmentGroupId] = [];
-      }
-      groupsMap[t.installmentGroupId].push(t);
+    cardTxs.forEach(t => {
+      const info = parseInstallment(t);
+      if (!info.isInstallment) return;
+      const gid = t.installmentGroupId || `${info.name.toLowerCase()}|${t.accountId}|${info.total}`;
+      (groupsMap[gid] = groupsMap[gid] || []).push({ t, info });
     });
 
-    const groups = Object.values(groupsMap);
-    if (groups.length === 0) {
+    const plans = Object.values(groupsMap).map(grp => {
+      const future = grp.filter(g => g.t.date.slice(0, 7) >= currentKey)
+        .sort((a, b) => a.t.date.localeCompare(b.t.date));
+      if (!future.length) return null;
+      const first = future[0];
+      const last = future[future.length - 1];
+      const total = first.info.total;
+      return {
+        name: first.info.name,
+        account: accountName(first.t.accountId),
+        person: first.t.person || 'Ambos',
+        parcelValue: Number(first.t.amount || 0),
+        currentIndex: first.info.index,
+        total,
+        remainingCount: future.length,
+        remainingAmount: future.reduce((s, g) => s + Number(g.t.amount || 0), 0),
+        endLabel: labelOf(last.t.date.slice(0, 7))
+      };
+    }).filter(Boolean).sort((a, b) => b.remainingAmount - a.remainingAmount);
+
+    if (plans.length === 0) {
       activePlansContainer.innerHTML = `
         <div class="empty-state-box" style="padding: 20px; text-align: center;">
-          <p class="text-muted" style="font-size: 0.85rem;">Nenhuma compra parcelada ativa cadastrada.</p>
-        </div>
-      `;
+          <p class="text-muted" style="font-size: 0.85rem;">Nenhuma compra parcelada em andamento.</p>
+        </div>`;
     } else {
-      activePlansContainer.innerHTML = groups.map(grp => {
-        const first = grp[0];
-        const total = grp.reduce((s, t) => s + Number(t.amount || 0), 0);
-        const paidCount = grp.filter(t => t.status === 'paid').length;
-        const totalCount = first.installmentTotal || grp.length;
-        const cleanDesc = first.desc.replace(/\s*\(\d+\/\d+\)/, '');
-
+      activePlansContainer.innerHTML = plans.map(p => {
+        const done = Math.max(0, p.currentIndex - 1);
         return `
           <div class="installment-plan-card">
             <div class="plan-header">
               <div>
-                <strong>${cleanDesc}</strong>
-                <span class="text-muted" style="font-size: 0.78rem;">${first.person || 'Ambos'} • ${first.accountId === 'acc_c6' ? 'C6 Bank' : (first.accountId === 'acc_nubank' ? 'Nubank' : 'Mercado Pago')}</span>
+                <strong>${escapeHtml(p.name)}</strong>
+                <span class="text-muted" style="font-size: 0.78rem; display: block;">${escapeHtml(p.person)} • ${escapeHtml(p.account)} • ${formatCurrency(p.parcelValue)}/mês</span>
               </div>
-              <span class="font-mono font-bold text-primary">${formatCurrency(total)}</span>
+              <span class="font-mono font-bold text-primary">${formatCurrency(p.remainingAmount)}</span>
             </div>
             <div class="progress-track" style="margin: 8px 0 4px;">
-              <div class="progress-bar safe" style="width: ${(paidCount / totalCount) * 100}%;"></div>
+              <div class="progress-bar safe" style="width: ${p.total ? (done / p.total) * 100 : 0}%;"></div>
             </div>
-            <div class="plan-footer" style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted);">
-              <span>Parcela ${paidCount} de ${totalCount} pagas</span>
-              <span>Restam ${formatCurrency(total - (first.amount * paidCount))}</span>
+            <div class="plan-footer" style="display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--text-muted);">
+              <span>Parcela ${p.currentIndex} de ${p.total} este mês</span>
+              <span>Faltam ${p.remainingCount} · termina ${p.endLabel}</span>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join('');
     }
   }

@@ -38,6 +38,33 @@ export function calculateAccountBalances(state) {
   return balances;
 }
 
+/**
+ * Composição do saldo de cada conta: saldo inicial, entradas recebidas,
+ * saídas pagas e transferências (todas as datas). Pendentes não entram.
+ */
+export function calculateAccountBreakdown(state) {
+  const rows = {};
+  state.accounts.forEach(acc => {
+    rows[acc.id] = { id: acc.id, name: acc.name, type: acc.type, initial: Number(acc.initialBalance || 0), income: 0, expense: 0, transfer: 0, pendingExpense: 0, pendingIncome: 0 };
+  });
+  state.transactions.forEach(tx => {
+    const amount = Number(tx.amount || 0);
+    const row = rows[tx.accountId];
+    if (tx.status !== 'paid') {
+      if (row && tx.type === 'expense') row.pendingExpense += amount;
+      if (row && tx.type === 'income') row.pendingIncome += amount;
+      return;
+    }
+    if (tx.type === 'income' && row) row.income += amount;
+    else if (tx.type === 'expense' && row) row.expense += amount;
+    else if (tx.type === 'transfer') {
+      if (row) row.transfer -= amount;
+      if (tx.destAccountId && rows[tx.destAccountId]) rows[tx.destAccountId].transfer += amount;
+    }
+  });
+  return Object.values(rows).map(r => ({ ...r, balance: r.initial + r.income - r.expense + r.transfer }));
+}
+
 export function renderAccountsView(state, onStateChange, onEditAccount) {
   const container = document.getElementById('accounts-container');
   if (!container) return;

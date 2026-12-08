@@ -755,6 +755,37 @@ ul {
   gap: 6px;
 }
 
+.kpi-clickable { cursor: pointer; }
+.kpi-info-icon { width: 13px; height: 13px; vertical-align: -2px; opacity: 0.6; }
+.kpi-breakdown {
+  grid-column: 1 / -1;
+  padding: 16px 18px;
+}
+.kpi-breakdown-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+}
+.kpi-breakdown-table {
+  overflow-x: auto;
+}
+.kb-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.4fr) repeat(5, minmax(90px, 1fr));
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+  text-align: right;
+  min-width: 580px;
+}
+.kb-row .kb-name { text-align: left; font-family: inherit; }
+.kb-head { font-weight: 700; color: var(--text-muted); font-family: inherit; }
+.kb-total { border-bottom: none; font-weight: 700; }
+
 /* Cards de Receitas de Ju & Ozi */
 .members-revenue-grid {
   display: grid;
@@ -2347,6 +2378,46 @@ ul {
 }
 .invoice-bank-row strong {
   color: var(--text-main);
+}
+
+.invoice-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.invoice-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.invoice-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.invoice-item-parcel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: var(--font-mono);
+}
+.invoice-item-parcel.avista {
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-weight: 500;
+}
+.invoice-items + .invoice-banks-breakdown {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
 }
 
 .active-installments-list {
