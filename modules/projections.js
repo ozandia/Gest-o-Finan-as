@@ -360,6 +360,8 @@ function setText(id, text) {
   if (el) el.textContent = text;
 }
 
+const expandedGroups = new Set();
+
 function renderPortfolioCards(p) {
   const container = document.getElementById('investments-portfolio-list');
   if (!container) return;
@@ -380,8 +382,7 @@ function renderPortfolioCards(p) {
     return;
   }
 
-  const sorted = [...list].sort((a, b) => num(b.currentAmount) - num(a.currentAmount));
-  container.innerHTML = sorted.map((inv) => {
+  const cardHtml = (inv) => {
     const t = INVESTMENT_TYPES[inv.type] || INVESTMENT_TYPES.outros;
     const amount = num(inv.currentAmount);
     const contributed = netContributed(inv);
@@ -416,9 +417,75 @@ function renderPortfolioCards(p) {
           </div>
         </div>
       </div>`;
+  };
+
+  // Renda fixa do mesmo banco, tipo, titular e taxa vira um grupo (a B3 registra cada aplicação como um título)
+  const groups = new Map();
+  const singles = [];
+  list.forEach((inv) => {
+    const t = INVESTMENT_TYPES[inv.type] || INVESTMENT_TYPES.outros;
+    if (t.variable || !['cdb', 'lci_lca'].includes(inv.type)) { singles.push(inv); return; }
+    const key = [inv.type, inv.institution || '', inv.person || '', describeRate(inv)].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(inv);
+  });
+  const entries = [];
+  groups.forEach((items, key) => {
+    if (items.length === 1) singles.push(items[0]);
+    else entries.push({ group: true, key, items, amount: items.reduce((s, i) => s + num(i.currentAmount), 0) });
+  });
+  singles.forEach((inv) => entries.push({ group: false, inv, amount: num(inv.currentAmount) }));
+  entries.sort((a, b) => b.amount - a.amount);
+
+  container.innerHTML = entries.map((e) => {
+    if (!e.group) return cardHtml(e.inv);
+    const first = e.items[0];
+    const t = INVESTMENT_TYPES[first.type] || INVESTMENT_TYPES.outros;
+    const contributed = e.items.reduce((s, i) => s + netContributed(i), 0);
+    const profit = e.amount - contributed;
+    const profitPct = contributed > 0 ? (profit / contributed) * 100 : 0;
+    const maturities = e.items.map((i) => i.maturityDate).filter(Boolean).sort();
+    const range = maturities.length
+      ? (maturities[0] === maturities[maturities.length - 1] ? `Vence ${formatDate(maturities[0])}` : `Vencem de ${formatDate(maturities[0])} a ${formatDate(maturities[maturities.length - 1])}`)
+      : '';
+    const open = expandedGroups.has(e.key);
+    return `
+      <div class="investment-group ${open ? 'open' : ''}" data-group-key="${esc(e.key)}">
+        <div class="investment-item-card investment-group-head" role="button" tabindex="0" aria-expanded="${open}">
+          <div class="inv-left">
+            <div class="inv-badge-type" style="background:${t.color}22;color:${t.color}"><i data-lucide="${t.icon}"></i></div>
+            <div class="inv-info">
+              <strong>${esc(t.label)} ${esc(first.institution || '')} • ${esc(describeRate(first))}</strong>
+              <span class="text-muted" style="font-size: 0.78rem;">${e.items.length} aplicações • ${personLabel(first.person)} • aplicado ${formatCurrency(contributed)}</span>
+              <div class="inv-tags">${range ? `<span class="inv-tag">${range}</span>` : ''}<span class="inv-tag">${open ? 'Toque para recolher' : 'Toque para ver as aplicações'}</span></div>
+            </div>
+          </div>
+          <div class="inv-right">
+            <div class="inv-values-group">
+              <span class="font-mono font-bold text-success font-16">${formatCurrency(e.amount)}</span>
+              <span class="${profit >= 0 ? 'text-success' : 'text-danger'}" style="font-size: 0.72rem;">${profit >= 0 ? '+' : ''}${formatCurrency(profit)} (${pct(profitPct)})</span>
+            </div>
+            <i data-lucide="${open ? 'chevron-up' : 'chevron-down'}" class="text-muted"></i>
+          </div>
+        </div>
+        <div class="investment-group-items" ${open ? '' : 'hidden'}>
+          ${[...e.items].sort((a, b) => String(a.maturityDate || '').localeCompare(String(b.maturityDate || ''))).map(cardHtml).join('')}
+        </div>
+      </div>`;
   }).join('');
 
-  container.querySelectorAll('.investment-item-card').forEach((card) => {
+  container.querySelectorAll('.investment-group-head').forEach((head) => {
+    const toggle = () => {
+      const key = head.parentElement.getAttribute('data-group-key');
+      if (expandedGroups.has(key)) expandedGroups.delete(key); else expandedGroups.add(key);
+      renderPortfolioCards(p);
+      if (window.lucide) window.lucide.createIcons();
+    };
+    head.addEventListener('click', toggle);
+    head.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') toggle(); });
+  });
+
+  container.querySelectorAll('.investment-item-card[data-inv-id]').forEach((card) => {
     const open = () => openInvestmentDetail(card.getAttribute('data-inv-id'));
     card.addEventListener('click', open);
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
