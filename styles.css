@@ -477,6 +477,55 @@ ul {
   padding-left: 36px;
 }
 
+.period-selector-wrapper {
+  gap: 4px;
+}
+
+.period-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.period-nav-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+/* Título cede espaço aos botões do topo (subtítulo com reticências) */
+.top-header .header-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.top-header .page-title-area {
+  min-width: 110px;
+}
+
+@media (max-width: 1500px) {
+  #btn-open-import span,
+  .header-right .shortcut-kbd {
+    display: none;
+  }
+}
+
+.top-header .page-title,
+.top-header .page-subtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-header .header-right {
+  flex-shrink: 0;
+}
+
+.period-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* ==========================================================================
    Botões & Controles
    ========================================================================== */
@@ -2457,6 +2506,12 @@ ul {
     height: 64px !important;
   }
 
+  /* "Lançar" e "Importar" ficam na barra inferior */
+  #btn-open-import,
+  #btn-new-transaction {
+    display: none !important;
+  }
+
   .charts-grid {
     grid-template-columns: 1fr !important;
   }
@@ -2490,9 +2545,54 @@ ul {
     gap: 6px !important;
   }
 
-  .header-right .btn span,
-  .header-right .period-selector-wrapper {
+  .header-right .btn span {
     display: none !important;
+  }
+
+  /* Seletor de mês em uma segunda linha, ocupando toda a largura */
+  .top-header {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 58px;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    row-gap: 8px;
+  }
+
+  .header-right {
+    display: contents !important;
+  }
+
+  .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .header-right > *:not(.period-selector-wrapper) {
+    margin-left: 6px;
+  }
+
+  /* "Lançar" e "Importar" já ficam na barra inferior do celular */
+  #btn-open-import,
+  #btn-new-transaction,
+  .header-right .shortcut-kbd {
+    display: none !important;
+  }
+
+  .header-right .period-selector-wrapper {
+    order: 99;
+    flex: 1 0 100%;
+    display: flex !important;
+  }
+
+  .period-selector-wrapper .period-select-box {
+    flex: 1;
+  }
+
+  .period-selector-wrapper .custom-select {
+    width: 100%;
+    text-align: center;
+    text-align-last: center;
   }
 
   .header-right .btn {

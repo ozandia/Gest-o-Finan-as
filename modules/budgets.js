@@ -2,22 +2,17 @@
  * FinFlow - Módulo de Planejamento de Orçamentos (Budgets)
  */
 
-import { formatCurrency, showToast } from './utils.js';
+import { formatCurrency, showToast, periodMonth, getSelectedPeriod, monthKey } from './utils.js';
 
-export function calculateBudgetStats(state, periodOption = 'current-month') {
+export function calculateBudgetStats(state, periodOption = getSelectedPeriod()) {
   const { transactions, categories, budgets } = state;
   const catMap = Object.fromEntries(categories.map(c => [c.id, c]));
 
   // Filtrar despesas pagas no período
-  const now = new Date();
-  const curYear = now.getFullYear();
-  const curMonth = now.getMonth();
-
-  const periodTxs = transactions.filter(t => {
-    if (t.type !== 'expense' || t.status !== 'paid') return false;
-    const [tY, tM] = t.date.split('-').map(Number);
-    return tY === curYear && (tM - 1) === curMonth;
-  });
+  // Orçamento é mensal: usa o mês escolhido no topo (ou o mês atual para períodos maiores)
+  const month = periodMonth(periodOption) || monthKey();
+  const periodTxs = transactions.filter(t =>
+    t.type === 'expense' && t.status === 'paid' && (t.date || '').slice(0, 7) === month);
 
   const spentPerCat = {};
   periodTxs.forEach(t => {

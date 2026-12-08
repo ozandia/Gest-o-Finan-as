@@ -2,7 +2,7 @@
  * FinFlow - Módulo de Relatórios e Demonstrativo de Resultado (DRE Pessoal)
  */
 
-import { formatCurrency } from './utils.js';
+import { formatCurrency, matchesPeriod } from './utils.js';
 
 export function renderReportsView(state, periodOption = 'current-month') {
   const { transactions, categories } = state;
@@ -10,27 +10,7 @@ export function renderReportsView(state, periodOption = 'current-month') {
 
   // Filtrar transações pagas no período
   const now = new Date();
-  const curYear = now.getFullYear();
-  const curMonth = now.getMonth();
-
-  const filteredTxs = transactions.filter(t => {
-    if (t.status !== 'paid') return false;
-    const [tY, tM] = t.date.split('-').map(Number);
-
-    switch (periodOption) {
-      case 'current-month':
-        return tY === curYear && (tM - 1) === curMonth;
-      case 'last-month': {
-        const lastM = new Date(curYear, curMonth - 1, 1);
-        return tY === lastM.getFullYear() && (tM - 1) === lastM.getMonth();
-      }
-      case 'current-year':
-        return tY === curYear;
-      case 'all':
-      default:
-        return true;
-    }
-  });
+  const filteredTxs = transactions.filter(t => t.status === 'paid' && matchesPeriod(t.date, periodOption, now));
 
   // DRE Categorization
   let totalIncome = 0;
