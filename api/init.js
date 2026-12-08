@@ -28,6 +28,7 @@ export const DEFAULT_CATEGORIES = [
   { id: 'cat_education', name: 'Educação', type: 'expense', icon: 'book-open', color: '#6366f1', essential: false, member: 'Ambos', subcategories: ['Nova Acrópole', 'Cursos', 'Livros', 'Palestras', 'Mentorias', 'Assinatura Educacional'] },
   { id: 'cat_pet', name: 'Pet', type: 'expense', icon: 'heart', color: '#d97706', essential: false, member: 'Ambos', subcategories: ['Ração', 'Veterinário', 'Vacinas', 'Medicamentos', 'Banho e Tosa', 'Brinquedos', 'Creche e Hotel', 'Acessórios'] },
   { id: 'cat_streaming', name: 'Streaming', type: 'expense', icon: 'tv', color: '#e11d48', essential: false, member: 'Ambos', subcategories: ['Netflix', 'Spotify', 'Amazon Prime'] },
+  { id: 'cat_tech', name: 'Assinaturas & Tecnologia', type: 'expense', icon: 'cpu', color: '#0ea5e9', essential: false, member: 'Ambos', subcategories: ['Inteligência Artificial', 'Armazenamento em Nuvem', 'Software e Apps', 'Hospedagem e Domínios', 'Equipamentos'] },
   { id: 'cat_telephony', name: 'Telefonia', type: 'expense', icon: 'smartphone', color: '#06b6d4', essential: true, member: 'Ambos', subcategories: ['Cel Ju', 'Cel Ozi'] },
   { id: 'cat_taxes', name: 'Impostos', type: 'expense', icon: 'landmark', color: '#dc2626', essential: true, member: 'Ambos', subcategories: ['Imposto de Renda'] },
   { id: 'cat_fees', name: 'Taxas', type: 'expense', icon: 'percent', color: '#64748b', essential: false, member: 'Ambos', subcategories: ['Tarifa Bancária', 'Anuidade Cartão', 'Juros', 'Manutenção Conta'] },

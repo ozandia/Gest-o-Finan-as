@@ -131,6 +131,22 @@ export function parseSpreadsheetText(text, state, fileName = '') {
 
   parsedRowsBuffer = [];
 
+  // Planilha com títulos de coluna (Data; Descrição; Valor; Categoria; ...): lê cada coluna pelo nome
+  const headerMap = detectHeaderColumns(lines[0]);
+  if (headerMap) {
+    lines.slice(1).forEach((line) => {
+      const parsed = parseRowWithHeaders(splitLine(line), headerMap, defaultPerson, defaultAccount, state);
+      if (parsed) parsedRowsBuffer.push(parsed);
+    });
+    if (parsedRowsBuffer.length === 0) {
+      showToast('Não foi possível identificar linhas válidas com data e valor.', 'warning');
+      return;
+    }
+    renderSpreadsheetPreview(parsedRowsBuffer, state);
+    showToast(`${parsedRowsBuffer.length} lançamentos detectados na planilha!`, 'info');
+    return;
+  }
+
   lines.forEach((line, index) => {
     // Detectar delimitador (ponto e vírgula, vírgula ou tab)
     let separator = ';';
@@ -159,6 +175,113 @@ export function parseSpreadsheetText(text, state, fileName = '') {
 
   renderSpreadsheetPreview(parsedRowsBuffer, state);
   showToast(`${parsedRowsBuffer.length} lançamentos detectados na planilha!`, 'info');
+}
+
+/* ---------------- Planilha com títulos de coluna ---------------- */
+
+const normText = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function splitLine(line) {
+  let separator = ';';
+  if (line.includes('\t')) separator = '\t';
+  else if (line.split(';').length >= 2) separator = ';';
+  else if (line.split(',').length >= 2) separator = ',';
+  return line.split(separator).map(c => c.trim().replace(/^["']|["']$/g, ''));
+}
+
+/** Reconhece títulos como Data, Descrição, Valor, Categoria, Subcategoria, Responsável, Conta, Forma de pagamento, Tipo, Status */
+function detectHeaderColumns(firstLine) {
+  const cols = splitLine(firstLine).map(normText);
+  const find = (test) => cols.findIndex(test);
+  const map = {
+    date: find(c => c === 'data' || c.startsWith('data ') || c === 'date'),
+    desc: find(c => c.startsWith('descri')),
+    amount: find(c => c.startsWith('valor') || c === 'amount'),
+    category: find(c => c === 'categoria'),
+    subcategory: find(c => c.startsWith('subcategoria')),
+    person: find(c => c.startsWith('respons')),
+    account: find(c => c === 'conta' || c.startsWith('conta ')),
+    payment: find(c => c.startsWith('forma')),
+    type: find(c => c === 'tipo'),
+    status: find(c => c === 'status' || c === 'situacao')
+  };
+  // Só usa o modo por títulos se tiver o mínimo e pelo menos uma coluna extra
+  const extras = ['category', 'subcategory', 'person', 'account', 'payment', 'type', 'status'].some(k => map[k] >= 0);
+  return map.date >= 0 && map.amount >= 0 && map.desc >= 0 && extras ? map : null;
+}
+
+function parseDateBR(value) {
+  const v = String(value || '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(v);
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+
+function parseAmountBR(value) {
+  let v = String(value || '').replace(/[R$\s]/g, '');
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+const PAYMENT_ALIASES = [
+  ['credit', ['credito', 'cartao de credito', 'credit']],
+  ['debit', ['debito', 'cartao de debito', 'debit']],
+  ['pix', ['pix']],
+  ['cash', ['dinheiro', 'especie', 'cash']],
+  ['transfer', ['transferencia', 'ted', 'doc', 'transfer']],
+  ['boleto', ['boleto']]
+];
+
+function parseRowWithHeaders(cols, map, defaultPerson, defaultAccount, state) {
+  const get = (k) => (map[k] >= 0 ? (cols[map[k]] || '').trim() : '');
+  const date = parseDateBR(get('date'));
+  const raw = parseAmountBR(get('amount'));
+  if (!date || !Number.isFinite(raw) || raw === 0) return null;
+
+  const typeText = normText(get('type'));
+  const type = typeText.startsWith('receita') || typeText.startsWith('entrada') ? 'income'
+    : typeText.startsWith('despesa') || typeText.startsWith('saida') ? 'expense'
+    : 'expense';
+  const desc = get('desc') || 'Lançamento importado';
+
+  // Categoria pelo nome (ou id); se não achar, sugere pela descrição
+  const catText = normText(get('category'));
+  let category = catText ? state.categories.find(c => normText(c.name) === catText || c.id === get('category')) : null;
+  let subcategory = get('subcategory') || null;
+  if (!category) {
+    const suggestion = suggestCategoryAndSubcategory(desc, type, defaultPerson);
+    category = state.categories.find(c => c.id === suggestion.categoryId);
+    if (!subcategory) subcategory = suggestion.subcategory;
+  }
+
+  const personText = normText(get('person'));
+  const person = personText === 'ju' ? 'Ju' : personText === 'ozi' ? 'Ozi' : personText.startsWith('ambo') ? 'Ambos' : defaultPerson;
+
+  const accText = normText(get('account'));
+  const account = accText ? state.accounts.find(a => normText(a.name) === accText || a.id === get('account')) : null;
+
+  const payText = normText(get('payment'));
+  const payment = payText ? (PAYMENT_ALIASES.find(([, alias]) => alias.some(a => payText.includes(a))) || [])[0] : undefined;
+
+  const statusText = normText(get('status'));
+  const status = statusText.startsWith('pend') || statusText.startsWith('a pagar') || statusText.startsWith('agend') ? 'pending' : 'paid';
+
+  return {
+    id: generateId('tx_imp'),
+    type,
+    desc: desc.substring(0, 80),
+    amount: +Math.abs(raw).toFixed(2),
+    categoryId: category?.id || 'cat_other',
+    subcategory,
+    accountId: account?.id || defaultAccount,
+    date,
+    status,
+    person,
+    paymentMethod: payment
+  };
 }
 
 function parseSpreadsheetRow(cols, defaultPerson, defaultAccount, categories) {
@@ -641,18 +764,22 @@ function getSelectedPreviewRows(state) {
       const person = tr.querySelector('.row-person')?.value || 'Ambos';
       const categoryId = tr.querySelector('.row-cat')?.value || 'cat_food';
       const amount = parseFloat(tr.querySelector('.row-amount')?.value || 0);
-
-      selected.push({
+      // Dados da planilha que a prévia não mostra (subcategoria, conta, forma de pagamento, tipo, status)
+      const original = parsedRowsBuffer[Number(tr.dataset.index)] || {};
+      const tx = {
         id: generateId('tx_imp'),
-        type: 'expense',
+        type: original.type || 'expense',
         desc,
         amount: Math.abs(amount),
         categoryId,
-        accountId: defaultAccount,
+        accountId: original.accountId || defaultAccount,
         date,
-        status: 'paid',
+        status: original.status || 'paid',
         person
-      });
+      };
+      if (original.subcategory && categoryId === original.categoryId) tx.subcategory = original.subcategory;
+      if (original.paymentMethod) tx.paymentMethod = original.paymentMethod;
+      selected.push(tx);
     }
   });
 
