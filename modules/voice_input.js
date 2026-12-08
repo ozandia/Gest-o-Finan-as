@@ -12,10 +12,20 @@ let lastDetectedSubcategory = null;
 let lastTranscript = '';
 let resultHandled = false;
 
+// No iPhone/iPad o reconhecimento de voz do navegador só funciona no Safari
+// (e falha no app instalado na tela inicial). Nesses casos usamos o ditado do teclado.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_IOS_NON_SAFARI = IS_IOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(navigator.userAgent);
+const IS_STANDALONE = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const USE_KEYBOARD_DICTATION = IS_IOS && (IS_IOS_NON_SAFARI || IS_STANDALONE);
+
 // Mensagens amigáveis para cada código de erro da Web Speech API
 const VOICE_ERROR_MESSAGES = {
   'not-allowed': 'Permissão de microfone negada. Clique no cadeado ao lado do endereço do site e permita o microfone.',
-  'service-not-allowed': 'O navegador bloqueou o serviço de voz. No iPhone, ative Ajustes > Geral > Teclado > Ditado (e a Siri). Em outros, use o Chrome ou o Edge.',
+  'service-not-allowed': IS_IOS
+    ? 'O iPhone bloqueou o reconhecimento de voz neste navegador. Use o ditado do teclado abaixo: toque no campo e no 🎤 do teclado.'
+    : 'O navegador bloqueou o serviço de voz. Use o Chrome ou o Edge, ou dite pelo teclado abaixo.',
   'audio-capture': 'Nenhum microfone encontrado. Verifique se ele está conectado e não está em uso por outro app.',
   'network': 'Falha de conexão com o serviço de reconhecimento de voz. Verifique a internet (navegadores como Brave e Opera não oferecem esse serviço; use Chrome ou Edge).',
   'language-not-supported': 'O idioma português (pt-BR) não está disponível no reconhecimento de voz deste navegador.',
@@ -49,7 +59,30 @@ export function initVoiceCommand(state, onStateChange) {
   const btnConfirmVoiceTx = document.getElementById('btn-confirm-voice-tx');
   const btnCancelVoiceTx = document.getElementById('btn-cancel-voice-tx');
 
-  if (SpeechRecognition) {
+  // Ditado pelo teclado / texto digitado
+  const dictationInput = document.getElementById('voice-dictation-input');
+  const parseDictation = () => {
+    const text = (dictationInput?.value || '').trim();
+    if (!text) {
+      showToast('Escreva ou dite o lançamento no campo.', 'warning');
+      dictationInput?.focus();
+      return;
+    }
+    stopVoiceListening();
+    const transcriptEl = document.getElementById('voice-live-transcript');
+    if (transcriptEl) transcriptEl.textContent = `"${text}"`;
+    resultHandled = false;
+    handleFinalTranscript(text, state);
+  };
+  document.getElementById('btn-voice-dictation-parse')?.addEventListener('click', parseDictation);
+  dictationInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      parseDictation();
+    }
+  });
+
+  if (SpeechRecognition && !USE_KEYBOARD_DICTATION) {
     recognition = new SpeechRecognition();
     recognition.lang = 'pt-BR';
     recognition.continuous = false;
@@ -163,6 +196,9 @@ export function initVoiceCommand(state, onStateChange) {
       ? VOICE_ERROR_MESSAGES[event.error]
       : 'Não consegui ouvir com clareza. Tente falar novamente.';
     updateVoiceUIListening(false, msg);
+    if (['service-not-allowed', 'not-allowed', 'network', 'language-not-supported', 'audio-capture'].includes(event.error)) {
+      highlightDictation(false);
+    }
     if (msg) showToast(msg, event.error === 'no-speech' ? 'warning' : 'error');
   };
 
@@ -187,12 +223,24 @@ function handleFinalTranscript(transcript, state) {
   displayInterpretedResult(parsedData, state);
 }
 
+function highlightDictation(focus) {
+  const box = document.getElementById('voice-dictation-box');
+  const label = document.getElementById('voice-dictation-label');
+  box?.classList.add('highlight');
+  if (label) label.innerHTML = 'Toque no campo e depois no 🎤 do teclado para falar:';
+  // O foco precisa acontecer dentro do toque do usuário para o teclado abrir no iPhone
+  if (focus) document.getElementById('voice-dictation-input')?.focus();
+}
+
 function startVoiceListening(state) {
   if (!recognition) {
-    const msg = 'Seu navegador não suporta comando de voz. Use o Google Chrome, Microsoft Edge ou Safari (iPhone/Mac). Você ainda pode digitar o lançamento abaixo.';
+    const msg = USE_KEYBOARD_DICTATION
+      ? 'No iPhone, use o ditado do teclado: toque no 🎤 do teclado, fale o lançamento e depois toque em "Interpretar".'
+      : 'Seu navegador não suporta comando de voz. Use o ditado do teclado abaixo ou abra no Google Chrome / Microsoft Edge.';
     updateVoiceUIListening(false, msg);
-    displayInterpretedResult({ type: 'expense', amount: '', desc: '', person: 'Ambos', categoryId: 'cat_other', accountId: state.accounts[0]?.id }, state);
-    showToast(msg, 'warning');
+    const title = document.getElementById('voice-status-title');
+    if (title) title.textContent = USE_KEYBOARD_DICTATION ? 'Dite pelo teclado' : 'Microfone indisponível';
+    highlightDictation(true);
     return;
   }
   if (!window.isSecureContext) {
@@ -447,6 +495,8 @@ function displayInterpretedResult(data, state) {
 
 function resetVoiceModalState() {
   document.getElementById('voice-result-card')?.classList.add('hidden');
+  const dictationInput = document.getElementById('voice-dictation-input');
+  if (dictationInput) dictationInput.value = '';
   const transcriptEl = document.getElementById('voice-live-transcript');
   if (transcriptEl) transcriptEl.textContent = 'Diga por exemplo: "Ju falando, gastei 80 reais no mercado no débito"';
 }

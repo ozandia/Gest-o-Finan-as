@@ -2757,3 +2757,40 @@ ul {
     padding: 8px;
   }
 }
+
+/* Ditado pelo teclado (alternativa ao reconhecimento de voz, ex.: iPhone) */
+.voice-dictation-box {
+  width: 100%;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.voice-dictation-label {
+  font-size: 0.85rem;
+  color: var(--text-muted, #8b93a7);
+}
+.voice-dictation-box.highlight .voice-dictation-label {
+  color: var(--primary, #6366f1);
+  font-weight: 700;
+}
+#voice-dictation-input {
+  width: 100%;
+  font-size: 16px; /* evita zoom automático no iPhone */
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+  background: #ffffff !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  caret-color: #000000;
+  resize: none;
+  font-family: inherit;
+}
+.voice-dictation-box.highlight #voice-dictation-input {
+  border-color: var(--primary, #6366f1);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+#btn-voice-dictation-parse { align-self: flex-end; }
+#voice-dictation-input::placeholder { color: #6b7280; -webkit-text-fill-color: #6b7280; }

@@ -1951,6 +1951,17 @@
           <div class="transcript-badge"><i data-lucide="sparkles"></i> Transcrição da Fala</div>
           <p id="voice-live-transcript" class="live-transcript-text">"Diga seu lançamento..."</p>
         </div>
+
+        <!-- Alternativa: ditado pelo teclado (funciona em qualquer navegador, inclusive iPhone) -->
+        <div class="voice-dictation-box" id="voice-dictation-box">
+          <label for="voice-dictation-input" class="voice-dictation-label" id="voice-dictation-label">
+            Ou escreva / dite pelo teclado <i data-lucide="mic" style="width:14px;height:14px;vertical-align:-2px;"></i>
+          </label>
+          <textarea id="voice-dictation-input" rows="2" placeholder='Ex: "Ju falando, gastei 80 reais no mercado no débito"' autocomplete="off" autocorrect="on" enterkeyhint="done"></textarea>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-voice-dictation-parse">
+            <i data-lucide="wand-2"></i> Interpretar lançamento
+          </button>
+        </div>
       </div>
 
       <!-- Card com os Dados Interpretados pela IA / NLP -->
