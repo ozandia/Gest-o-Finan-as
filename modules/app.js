@@ -234,12 +234,15 @@ function updateKPICards() {
 
   const kpiTotalExpense = document.getElementById('kpi-total-expense');
   const kpiExpensePendingVal = document.getElementById('kpi-expense-pending-val');
-  if (kpiTotalExpense) kpiTotalExpense.textContent = formatCurrency(paidExpense);
+  // Gastos do mês contam inteiros, pagos ou ainda a pagar (ex.: parcelas do cartão)
+  const totalExpense = paidExpense + pendingExpense;
+  if (kpiTotalExpense) kpiTotalExpense.textContent = formatCurrency(totalExpense);
   if (kpiExpensePendingVal) kpiExpensePendingVal.textContent = formatCurrency(pendingExpense);
 
-  // Taxa de Poupança & Economia Líquida
-  const netSavings = paidIncome - paidExpense;
-  const savingsRate = paidIncome > 0 ? Math.max(0, (netSavings / paidIncome) * 100).toFixed(0) : 0;
+  // Taxa de Poupança & Economia Líquida: receitas do mês menos todos os gastos do mês
+  const totalIncome = paidIncome + pendingIncome;
+  const netSavings = totalIncome - totalExpense;
+  const savingsRate = totalIncome > 0 ? Math.max(0, (netSavings / totalIncome) * 100).toFixed(0) : 0;
 
   const kpiSavingsRate = document.getElementById('kpi-savings-rate');
   const kpiNetSavings = document.getElementById('kpi-net-savings');
@@ -252,7 +255,7 @@ function updateKPICards() {
   // Comparativo com mês anterior para trend indicator
   const prevMonth = shiftMonthKey(periodMonth(globalPeriod) || monthKey(), -1);
   const prevMonthTxs = appState.transactions.filter(t =>
-    t.date && t.status === 'paid' && t.date.slice(0, 7) === prevMonth);
+    t.date && t.date.slice(0, 7) === prevMonth);
 
   const prevNet = prevMonthTxs.reduce((sum, t) => {
     if (t.type === 'income') return sum + Number(t.amount);
@@ -269,7 +272,7 @@ function updateKPICards() {
         <i data-lucide="${isPositive ? 'trending-up' : 'trending-down'}"></i>
         ${isPositive ? '+' : ''}${formatCurrency(diff)}
       </span>
-      <span class="trend-text">vs mês anterior</span>
+      <span class="trend-text">sobra vs mês anterior</span>
     `;
   }
 
