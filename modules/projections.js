@@ -65,6 +65,13 @@ const REDEMPTION_SUBCATEGORY = 'Resgate de Investimento';
 
 /* ============================== Utilidades ============================== */
 
+/** Titular exibido (o valor salvo continua 'Ambos', usado no resto do app) */
+export function personLabel(person) {
+  if (person === 'Ju') return '👩 Ju';
+  if (person === 'Ozi') return '👩 Ozi';
+  return '👥 Ambas';
+}
+
 const todayISO = () => new Date().toISOString().split('T')[0];
 
 function esc(value) {
@@ -221,7 +228,7 @@ function computeAverageMonthlyDeposit(state) {
   let any = false;
   (state.investments || []).forEach((inv) => {
     (inv.movements || []).forEach((m) => {
-      if (monthKey(m.date) < start) return;
+      if (monthKey(m.date) < start || m.baseline) return;
       if (m.type === 'aporte') { total += num(m.amount); any = true; }
       if (m.type === 'resgate') { total -= num(m.amount); any = true; }
     });
@@ -380,7 +387,6 @@ function renderPortfolioCards(p) {
     const contributed = netContributed(inv);
     const profit = amount - contributed;
     const profitPct = contributed > 0 ? (profit / contributed) * 100 : 0;
-    const personEmoji = inv.person === 'Ambos' ? '👥' : '👩';
     const tags = [
       inv.isEmergencyReserve ? '<span class="inv-tag">🛡️ Reserva</span>' : '',
       inv.maturityDate ? `<span class="inv-tag">Vence ${formatDate(inv.maturityDate)}</span>` : '',
@@ -395,7 +401,7 @@ function renderPortfolioCards(p) {
           <div class="inv-info">
             <strong>${esc(inv.name)}</strong>
             <span class="text-muted" style="font-size: 0.78rem;">
-              ${esc(t.label)} • ${esc(inv.institution || '—')} • ${personEmoji} ${esc(inv.person)} • <span class="font-mono">${esc(describeRate(inv))}</span>
+              ${esc(t.label)} • ${esc(inv.institution || '—')} • ${personLabel(inv.person)} • <span class="font-mono">${esc(describeRate(inv))}</span>
             </span>
             <div class="inv-tags">${tags}</div>
           </div>
@@ -457,7 +463,7 @@ function renderAllocation(p) {
     const v = num(inv.currentAmount);
     byType[t.group] = byType[t.group] || { label: t.group, value: 0, color: t.color };
     byType[t.group].value += v;
-    byPerson[inv.person] = byPerson[inv.person] || { label: inv.person === 'Ambos' ? '👥 Ambos' : `👩 ${inv.person}`, value: 0, color: inv.person === 'Ju' ? '#ec4899' : inv.person === 'Ozi' ? '#8b5cf6' : '#6366f1' };
+    byPerson[inv.person] = byPerson[inv.person] || { label: personLabel(inv.person), value: 0, color: inv.person === 'Ju' ? '#ec4899' : inv.person === 'Ozi' ? '#8b5cf6' : '#6366f1' };
     byPerson[inv.person].value += v;
     const inst = inv.institution || 'Sem instituição';
     byInst[inst] = byInst[inst] || { label: inst, value: 0, color: '#06b6d4' };
@@ -661,7 +667,7 @@ function openInvestmentDetail(id) {
   const received = (inv.movements || []).filter((m) => m.type === 'rendimento').reduce((s, m) => s + num(m.amount), 0);
 
   setText('inv-detail-title', inv.name);
-  setText('inv-detail-sub', `${t.label} • ${inv.institution || '—'} • ${inv.person} • ${describeRate(inv)}`);
+  setText('inv-detail-sub', `${t.label} • ${inv.institution || '—'} • ${personLabel(inv.person)} • ${describeRate(inv)}`);
   const stats = document.getElementById('inv-detail-stats');
   if (stats) {
     stats.innerHTML = [

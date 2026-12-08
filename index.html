@@ -930,7 +930,7 @@
             <div class="header-actions">
               <button class="btn btn-secondary" id="btn-open-b3-import" title="Importar o extrato de Movimentação da B3">
                 <i data-lucide="file-spreadsheet"></i>
-                <span>Importar extrato B3</span>
+                <span>Importar da B3</span>
               </button>
               <button class="btn btn-primary" id="btn-open-new-investment">
                 <i data-lucide="plus"></i>
@@ -993,7 +993,7 @@
                   <option value="all">👥 Todos os titulares</option>
                   <option value="Ju">👩 Ju</option>
                   <option value="Ozi">👩 Ozi</option>
-                  <option value="Ambos">👥 Ambos</option>
+                  <option value="Ambos">👥 Ambas</option>
                 </select>
               </div>
             </div>
@@ -1959,7 +1959,7 @@
           <div class="form-group">
             <label class="form-label">Titular</label>
             <select id="inv-person" class="custom-select">
-              <option value="Ambos">👥 Ambos / Família</option>
+              <option value="Ambos">👥 Ambas</option>
               <option value="Ju">👩 Ju</option>
               <option value="Ozi">👩 Ozi</option>
             </select>
@@ -2163,41 +2163,46 @@
       <div class="modal-header">
         <div class="modal-title-group">
           <h3 class="modal-title">Importar extrato da B3</h3>
-          <p class="modal-subtitle">Área do Investidor B3 › Extratos › Movimentação › baixar em Excel</p>
+          <p class="modal-subtitle">Arquivos da Área do Investidor B3 (Movimentação ou Posição)</p>
         </div>
         <button class="btn-close-modal" data-close-b3 aria-label="Fechar"><i data-lucide="x"></i></button>
       </div>
       <div class="modal-form">
+        <div class="form-group">
+          <label class="form-label">1. De quem são esses investimentos?</label>
+          <select id="b3-import-person" class="custom-select">
+            <option value="Ju">👩 Ju</option>
+            <option value="Ozi">👩 Ozi</option>
+            <option value="Ambos">👥 Ambas</option>
+          </select>
+          <small class="text-muted">Cada CPF tem a sua conta na B3: importe os arquivos da Ju e da Ozi separadamente.</small>
+        </div>
+        <label class="form-label" style="margin-top:6px;">2. Arquivo da B3</label>
         <label class="b3-drop">
           <i data-lucide="upload"></i>
-          <span>Escolher arquivo da B3 (.xlsx)</span>
-          <input type="file" id="b3-import-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <span>Escolher arquivo (.xlsx)</span>
+          <input type="file" id="b3-import-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         </label>
-        <p class="text-muted" style="font-size:0.78rem;">Pode importar vários períodos: linhas repetidas são ignoradas automaticamente.</p>
+        <p class="text-muted" style="font-size:0.78rem;">
+          <strong>Movimentação</strong> (Extratos › Movimentação): histórico de compras, resgates e proventos. Pode importar vários períodos sem duplicar.<br>
+          <strong>Posição</strong> (Posição › baixar Excel): quantidade e valor atual de cada ativo. Importe sempre que quiser atualizar a carteira.
+        </p>
 
         <div id="b3-import-step2" class="hidden">
           <div id="b3-import-preview"></div>
-          <div class="form-row-2" style="margin-top:12px;">
-            <div class="form-group">
-              <label class="form-label">Titular dos ativos novos</label>
-              <select id="b3-import-person" class="custom-select">
-                <option value="Ambos">👥 Ambos / Família</option>
-                <option value="Ju">👩 Ju</option>
-                <option value="Ozi">👩 Ozi</option>
-              </select>
-            </div>
-            <div class="form-group" id="b3-import-account-group" style="display:none;">
+          <div id="b3-import-income-options">
+            <label class="inv-check" style="margin-top:10px;">
+              <input type="checkbox" id="b3-import-register">
+              <span>Lançar também os rendimentos como receita numa conta (altera o saldo dela). Deixe desmarcado se o dinheiro fica na corretora.</span>
+            </label>
+            <div class="form-group" id="b3-import-account-group" style="display:none;margin-top:8px;">
               <label class="form-label">Conta que recebeu os proventos</label>
               <select id="b3-import-account" class="custom-select"></select>
             </div>
+            <p class="text-muted" style="font-size:0.78rem;margin-top:8px;">
+              Depois, importe também a <strong>Posição</strong> para atualizar o valor atual de cada ativo.
+            </p>
           </div>
-          <label class="inv-check" style="margin-top:8px;">
-            <input type="checkbox" id="b3-import-register">
-            <span>Lançar também os rendimentos como receita numa conta (altera o saldo dela). Deixe desmarcado se o dinheiro fica na corretora.</span>
-          </label>
-          <p class="text-muted" style="font-size:0.78rem;margin-top:8px;">
-            ⚠️ O extrato não informa o valor de mercado atual: depois de importar, use "Atualizar saldo" em cada ativo para ver o lucro real.
-          </p>
         </div>
 
         <div class="modal-footer">
