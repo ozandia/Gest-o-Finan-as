@@ -21,6 +21,8 @@ import { initRecurringCalendar, renderCalendar } from './recurring_calendar.js';
 import { initInstallments, renderInvoicesView } from './installments.js';
 import { initProjections, renderInvestmentsList, openNewInvestmentModal } from './projections.js';
 import { initCloudSync } from './cloud_sync.js';
+import { initAppLock } from './auth.js';
+import { initSecuritySettings } from './security_settings.js';
 import { initB3Import } from './import_b3.js';
 
 // Estado Global da Aplicação
@@ -44,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initApp() {
+  // Bloqueio com Face ID (se ativado neste aparelho) antes de mostrar os dados
+  initAppLock();
   appState = loadState();
 
   initAvatars();
@@ -72,6 +76,7 @@ function initApp() {
 
   if (window.lucide) window.lucide.createIcons();
 
+  initSecuritySettings();
   handlePwaShortcutAction();
 }
 

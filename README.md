@@ -80,6 +80,15 @@ Em seguida, abra o navegador em 👉 **[http://localhost:3000](http://localhost:
 
 ---
 
+## 🔒 Segurança (senha e Face ID)
+
+- Defina a variável de ambiente **`APP_PASSWORD`** no projeto da Vercel e publique de novo: a API só entrega os dados para quem entrar com essa senha. Sem ela, a API fica aberta.
+- Depois de entrar, cada aparelho pode ativar **Face ID / Touch ID / digital** (passkeys WebAuthn) para desbloquear o app no dia a dia.
+- Trocar `APP_PASSWORD` desconecta todos os aparelhos e desativa todos os Face ID cadastrados.
+- Após 5 senhas erradas, o acesso daquele endereço fica bloqueado por 15 minutos.
+
+---
+
 ## ⌨️ Atalhos de Teclado
 - `N` : Abrir modal de Nova Transação instantaneamente.
 - `Esc` : Fechar qualquer modal ativo.

@@ -2,6 +2,8 @@
  * Gestão Financeira - Módulo de Sincronização em Nuvem (Vercel Postgres Client)
  */
 
+import { authFetch, waitForUnlock, onAuthenticated } from './auth.js';
+
 let isOnline = true;
 let isCloudAvailable = false;
 let listenersReady = false;
@@ -70,10 +72,17 @@ export async function initCloudSync(appState, onStateChange) {
 
   try {
     // 1. Tentar ler estado do banco Vercel Postgres
-    const res = await fetch('/api/state', {
+    const res = await authFetch('/api/state', {
       method: 'GET',
       headers: { 'Accept': 'application/json' }
     });
+
+    if (res.status === 401) {
+      // Senha ativada no servidor: espera entrar (senha ou Face ID) e tenta de novo
+      updateCloudStatusUI('offline', 'Aguardando senha');
+      await waitForUnlock();
+      return initCloudSync(appState, onStateChange);
+    }
 
     if (!res.ok) {
       throw new Error(`Servidor respondeu com status ${res.status}`);
@@ -93,7 +102,7 @@ export async function initCloudSync(appState, onStateChange) {
       // Se o banco ainda não foi inicializado com tabelas, chama /api/init
       if (json.initialized === false) {
         try {
-          await fetch('/api/init');
+          await authFetch('/api/init');
         } catch (e) {
           console.warn('Init call warn:', e);
         }
@@ -166,6 +175,11 @@ export async function initCloudSync(appState, onStateChange) {
   if (listenersReady) return;
   listenersReady = true;
 
+  // Depois de entrar com a senha/Face ID: envia o pendente e busca o que mudou
+  onAuthenticated(() => {
+    if (isCloudAvailable) flushPush().then(() => pullFromCloud(true));
+  });
+
   // Listeners de Conectividade do Navegador
   window.addEventListener('online', () => {
     isOnline = true;
@@ -198,7 +212,7 @@ export async function syncItemToCloud(action, item, id) {
 
   try {
     updateCloudStatusUI('syncing', 'Sincronizando...');
-    const res = await fetch('/api/sync', {
+    const res = await authFetch('/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, item, id })
@@ -269,7 +283,7 @@ export async function flushPush(options = {}) {
   pushInFlight = (async () => {
     try {
       updateCloudStatusUI('syncing', 'Sincronizando...');
-      const res = await fetch('/api/state', {
+      const res = await authFetch('/api/state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payload,
@@ -309,7 +323,7 @@ export async function pullFromCloud(force = false) {
       // Primeiro envia o que este aparelho tem pendente
       await flushPush();
       lastPullAt = Date.now();
-      const res = await fetch('/api/state', { headers: { 'Accept': 'application/json' } });
+      const res = await authFetch('/api/state', { headers: { 'Accept': 'application/json' } });
       if (!res.ok) return;
       const json = await res.json();
       if (!json || !json.success || !json.data) return;

@@ -3041,3 +3041,132 @@ ul {
 .b3-ignored { margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); }
 .b3-ignored summary { cursor: pointer; }
 .b3-ignored ul { margin: 6px 0 0 18px; }
+
+/* ==========================================================================
+   TELA DE BLOQUEIO (SENHA / FACE ID)
+   ========================================================================== */
+body.app-locked {
+  overflow: hidden;
+}
+
+.app-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-top: max(24px, env(safe-area-inset-top));
+  background: var(--bg-app, #090d16);
+}
+
+.app-lock-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 28px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.35));
+  text-align: center;
+}
+
+.app-lock-logo {
+  display: flex;
+  justify-content: center;
+}
+
+.app-lock-logo img {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.app-lock-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.app-lock-sub {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.app-lock-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.app-lock-input {
+  width: 100%;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.app-lock-main {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+
+.app-lock-link {
+  background: none;
+  border: none;
+  color: var(--primary, #6366f1);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.app-lock-error {
+  color: var(--danger, #ef4444);
+  font-size: 0.85rem;
+}
+
+/* Configurações > Segurança */
+.security-card {
+  flex-wrap: wrap;
+}
+
+.security-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.security-devices {
+  list-style: none;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.security-devices:empty {
+  display: none;
+}
+
+.security-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.security-devices li small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.security-devices-title {
+  font-weight: 600;
+  color: var(--text-muted);
+}
