@@ -477,6 +477,55 @@ ul {
   padding-left: 36px;
 }
 
+.period-selector-wrapper {
+  gap: 4px;
+}
+
+.period-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.period-nav-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+/* Título cede espaço aos botões do topo (subtítulo com reticências) */
+.top-header .header-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.top-header .page-title-area {
+  min-width: 110px;
+}
+
+@media (max-width: 1500px) {
+  #btn-open-import span,
+  .header-right .shortcut-kbd {
+    display: none;
+  }
+}
+
+.top-header .page-title,
+.top-header .page-subtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-header .header-right {
+  flex-shrink: 0;
+}
+
+.period-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* ==========================================================================
    Botões & Controles
    ========================================================================== */
@@ -2457,6 +2506,12 @@ ul {
     height: 64px !important;
   }
 
+  /* "Lançar" e "Importar" ficam na barra inferior */
+  #btn-open-import,
+  #btn-new-transaction {
+    display: none !important;
+  }
+
   .charts-grid {
     grid-template-columns: 1fr !important;
   }
@@ -2490,9 +2545,54 @@ ul {
     gap: 6px !important;
   }
 
-  .header-right .btn span,
-  .header-right .period-selector-wrapper {
+  .header-right .btn span {
     display: none !important;
+  }
+
+  /* Seletor de mês em uma segunda linha, ocupando toda a largura */
+  .top-header {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 58px;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    row-gap: 8px;
+  }
+
+  .header-right {
+    display: contents !important;
+  }
+
+  .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .header-right > *:not(.period-selector-wrapper) {
+    margin-left: 6px;
+  }
+
+  /* "Lançar" e "Importar" já ficam na barra inferior do celular */
+  #btn-open-import,
+  #btn-new-transaction,
+  .header-right .shortcut-kbd {
+    display: none !important;
+  }
+
+  .header-right .period-selector-wrapper {
+    order: 99;
+    flex: 1 0 100%;
+    display: flex !important;
+  }
+
+  .period-selector-wrapper .period-select-box {
+    flex: 1;
+  }
+
+  .period-selector-wrapper .custom-select {
+    width: 100%;
+    text-align: center;
+    text-align-last: center;
   }
 
   .header-right .btn {
@@ -2941,3 +3041,132 @@ ul {
 .b3-ignored { margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); }
 .b3-ignored summary { cursor: pointer; }
 .b3-ignored ul { margin: 6px 0 0 18px; }
+
+/* ==========================================================================
+   TELA DE BLOQUEIO (SENHA / FACE ID)
+   ========================================================================== */
+body.app-locked {
+  overflow: hidden;
+}
+
+.app-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-top: max(24px, env(safe-area-inset-top));
+  background: var(--bg-app, #090d16);
+}
+
+.app-lock-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 28px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.35));
+  text-align: center;
+}
+
+.app-lock-logo {
+  display: flex;
+  justify-content: center;
+}
+
+.app-lock-logo img {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.app-lock-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.app-lock-sub {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.app-lock-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.app-lock-input {
+  width: 100%;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.app-lock-main {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+
+.app-lock-link {
+  background: none;
+  border: none;
+  color: var(--primary, #6366f1);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.app-lock-error {
+  color: var(--danger, #ef4444);
+  font-size: 0.85rem;
+}
+
+/* Configurações > Segurança */
+.security-card {
+  flex-wrap: wrap;
+}
+
+.security-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.security-devices {
+  list-style: none;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.security-devices:empty {
+  display: none;
+}
+
+.security-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.security-devices li small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.security-devices-title {
+  font-weight: 600;
+  color: var(--text-muted);
+}

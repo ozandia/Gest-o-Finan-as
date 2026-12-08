@@ -1,3 +1,4 @@
+import { requireAuth } from '../lib/auth.js';
 export const DEFAULT_ACCOUNTS = [
   { id: 'acc_c6', name: 'C6 Bank', type: 'checking', initial_balance: 0.00, color: '#27272a' },
   { id: 'acc_mercadopago', name: 'Mercado Pago', type: 'checking', initial_balance: 0.00, color: '#0284c7' },
@@ -36,6 +37,8 @@ export const DEFAULT_CATEGORIES = [
 ];
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!requireAuth(req, res)) return;
   // Verificar se o banco de dados Postgres foi conectado no painel da Vercel
   if (!process.env.POSTGRES_URL && !process.env.DATABASE_URL && !process.env.POSTGRES_PRISMA_URL) {
     return res.status(200).json({

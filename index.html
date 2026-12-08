@@ -216,16 +216,20 @@
             <span class="status-text">Conectando...</span>
           </div>
 
-          <!-- Seletor de Período Global -->
+          <!-- Seletor de Período Global (mês a mês) -->
           <div class="period-selector-wrapper">
-            <i data-lucide="calendar" class="input-icon"></i>
-            <select id="global-period-select" class="custom-select">
-              <option value="current-month">Este Mês</option>
-              <option value="last-month">Mês Anterior</option>
-              <option value="last-90">Últimos 90 Dias</option>
-              <option value="current-year">Ano Atual</option>
-              <option value="all">Todo o Histórico</option>
-            </select>
+            <button type="button" class="btn-icon period-nav-btn" id="btn-period-prev" title="Mês anterior" aria-label="Mês anterior">
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <div class="period-select-box">
+              <i data-lucide="calendar" class="input-icon"></i>
+              <select id="global-period-select" class="custom-select" aria-label="Período">
+                <option value="current-month">Este Mês</option>
+              </select>
+            </div>
+            <button type="button" class="btn-icon period-nav-btn" id="btn-period-next" title="Próximo mês" aria-label="Próximo mês">
+              <i data-lucide="chevron-right"></i>
+            </button>
           </div>
 
           <!-- Alternador de Tema -->
@@ -1514,6 +1518,18 @@
       </div>
 
       <div class="settings-content">
+        <div class="settings-card security-card" id="security-settings">
+          <div class="settings-card-icon bg-primary-soft text-primary">
+            <i data-lucide="shield-check"></i>
+          </div>
+          <div class="settings-card-info">
+            <h4>Segurança: senha e Face ID</h4>
+            <p id="security-status">Verificando...</p>
+            <ul class="security-devices" id="security-devices"></ul>
+          </div>
+          <div class="security-actions" id="security-actions"></div>
+        </div>
+
         <div class="settings-card">
           <div class="settings-card-icon bg-primary-soft text-primary">
             <i data-lucide="hard-drive-download"></i>

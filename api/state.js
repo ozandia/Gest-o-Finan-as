@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORIES, DEFAULT_ACCOUNTS } from './init.js';
+import { requireAuth } from '../lib/auth.js';
 
 // Coleções salvas como documento JSON (preserva todos os campos e as exclusões)
 const DOCUMENT_KEYS = ['budgets', 'goals', 'recurring', 'investments', 'investmentSettings'];
@@ -29,14 +30,9 @@ async function readDocuments(sql) {
 }
 
 export default async function handler(req, res) {
-  // CORS Headers para requisições
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
+  if (!requireAuth(req, res)) return;
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
 
   // Verificar se o banco de dados Postgres foi conectado no painel da Vercel
   if (!process.env.POSTGRES_URL && !process.env.DATABASE_URL && !process.env.POSTGRES_PRISMA_URL) {

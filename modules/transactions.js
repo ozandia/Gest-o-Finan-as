@@ -2,7 +2,7 @@
  * Gestão Financeira - Módulo de Gerenciamento de Transações (CRUD, Filtros, Paginação)
  */
 
-import { formatCurrency, formatDate, generateId, showToast } from './utils.js';
+import { formatCurrency, formatDate, generateId, showToast, matchesPeriod, getSelectedPeriod } from './utils.js';
 import { AVATARS } from './avatars.js';
 
 let currentPage = 1;
@@ -30,8 +30,14 @@ export function renderTransactionsTable(state, onStateChange, onEditTx) {
   const filterPaymentMethod = document.getElementById('tx-filter-payment-method')?.value || 'all';
   const filterStatus = document.getElementById('tx-filter-status')?.value || 'all';
 
+  // Período escolhido no topo (mês, 90 dias, ano ou todo o histórico)
+  const period = getSelectedPeriod();
+  const now = new Date();
+
   // Aplicar filtros
   let filtered = transactions.filter(tx => {
+    if (!matchesPeriod(tx.date, period, now)) return false;
+
     // Filtro de Responsável (Ju / Ozi / Ambos)
     if (filterPerson !== 'all') {
       const txPerson = tx.person || 'Ambos';

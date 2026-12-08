@@ -8,6 +8,7 @@
     "dev": "node scripts/dev-server.js"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^13.3.3",
     "@vercel/postgres": "^0.10.0"
   }
 }

@@ -5,7 +5,7 @@
  */
 
 import { loadState, saveState, exportTransactionsCSV, exportBackupJSON, generateDemoTransactions, clearAllTransactions, DEFAULT_CATEGORIES, DEFAULT_ACCOUNTS, DEFAULT_BUDGETS, DEFAULT_GOALS } from './storage.js';
-import { formatCurrency, formatDate, generateId, filterTransactionsByPeriod, showToast } from './utils.js';
+import { formatCurrency, formatDate, generateId, filterTransactionsByPeriod, showToast, monthKey, shiftMonthKey, monthKeyLabel, periodMonth } from './utils.js';
 import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
@@ -21,6 +21,8 @@ import { initRecurringCalendar, renderCalendar } from './recurring_calendar.js';
 import { initInstallments, renderInvoicesView } from './installments.js';
 import { initProjections, renderInvestmentsList, openNewInvestmentModal } from './projections.js';
 import { initCloudSync } from './cloud_sync.js';
+import { initAppLock } from './auth.js';
+import { initSecuritySettings } from './security_settings.js';
 import { initB3Import } from './import_b3.js';
 
 // Estado Global da Aplicação
@@ -44,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initApp() {
+  // Bloqueio com Face ID (se ativado neste aparelho) antes de mostrar os dados
+  initAppLock();
   appState = loadState();
 
   initAvatars();
@@ -72,6 +76,7 @@ function initApp() {
 
   if (window.lucide) window.lucide.createIcons();
 
+  initSecuritySettings();
   handlePwaShortcutAction();
 }
 
@@ -99,18 +104,75 @@ function initAvatars() {
   if (chipAmbos) chipAmbos.innerHTML = AVATARS.ambos;
 }
 
+const PERIOD_RANGES = [
+  ['last-90', 'Últimos 90 dias'],
+  ['current-year', 'Ano atual'],
+  ['all', 'Todo o histórico']
+];
+
+/**
+ * Monta as opções do seletor de período: um item por mês (do primeiro lançamento
+ * até o último, incluindo parcelas futuras) e os períodos maiores.
+ */
+function syncPeriodOptions() {
+  const select = document.getElementById('global-period-select');
+  if (!select) return;
+  const current = monthKey();
+  const selected = select.value && select.value !== 'current-month' ? select.value : current;
+
+  const months = new Set([current]);
+  (appState.transactions || []).forEach(t => { if (t.date) months.add(t.date.slice(0, 7)); });
+  if (/^\d{4}-\d{2}$/.test(selected)) months.add(selected);
+  const sorted = [...months].filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
+  // Preenche meses sem lançamentos para as setas andarem de um em um
+  const all = [];
+  for (let m = sorted[0]; m <= sorted[sorted.length - 1] && all.length < 600; m = shiftMonthKey(m, 1)) all.push(m);
+  all.reverse();
+
+  const signature = all.join(',');
+  if (select.dataset.months !== signature) {
+    select.innerHTML = `
+      <optgroup label="Mês">
+        ${all.map(m => `<option value="${m}">${monthKeyLabel(m)}${m === current ? ' (atual)' : ''}</option>`).join('')}
+      </optgroup>
+      <optgroup label="Período">
+        ${PERIOD_RANGES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+      </optgroup>`;
+    select.dataset.months = signature;
+  }
+  select.value = selected;
+  if (select.value !== selected) select.value = current;
+
+  const isMonth = /^\d{4}-\d{2}$/.test(select.value);
+  const prevBtn = document.getElementById('btn-period-prev');
+  const nextBtn = document.getElementById('btn-period-next');
+  if (prevBtn) prevBtn.disabled = isMonth && select.value <= all[all.length - 1];
+  if (nextBtn) nextBtn.disabled = isMonth && select.value >= all[0];
+}
+
+function stepPeriodMonth(delta) {
+  const select = document.getElementById('global-period-select');
+  if (!select) return;
+  const base = /^\d{4}-\d{2}$/.test(select.value) ? select.value : monthKey();
+  const target = /^\d{4}-\d{2}$/.test(select.value) ? shiftMonthKey(base, delta) : base;
+  if (![...select.options].some(o => o.value === target)) return;
+  select.value = target;
+  refreshAllViews();
+}
+
 /**
  * Atualiza todos os dados, componentes e gráficos da aplicação
  */
 function refreshAllViews() {
   saveState(appState);
+  syncPeriodOptions();
 
   updateKPICards();
   updateSidebarBalance();
   renderDashboardRecentTxs();
   renderDashboardBudgets(appState);
 
-  const globalPeriod = document.getElementById('global-period-select')?.value || 'current-month';
+  const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
   const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
 
   // Gráficos
@@ -138,7 +200,7 @@ function refreshAllViews() {
  * Cálculo e Atualização dos KPIs do Dashboard + Receitas Discriminadas (Ju & Ozi)
  */
 function updateKPICards() {
-  const globalPeriod = document.getElementById('global-period-select')?.value || 'current-month';
+  const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
   const periodTxs = filterTransactionsByPeriod(appState.transactions, globalPeriod);
 
   // Saldo Total Consolidado de todas as contas
@@ -188,13 +250,9 @@ function updateKPICards() {
   }
 
   // Comparativo com mês anterior para trend indicator
-  const now = new Date();
-  const prevMonthTxs = appState.transactions.filter(t => {
-    if (!t.date || t.status !== 'paid') return false;
-    const [tY, tM] = t.date.split('-').map(Number);
-    const prevM = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    return tY === prevM.getFullYear() && (tM - 1) === prevM.getMonth();
-  });
+  const prevMonth = shiftMonthKey(periodMonth(globalPeriod) || monthKey(), -1);
+  const prevMonthTxs = appState.transactions.filter(t =>
+    t.date && t.status === 'paid' && t.date.slice(0, 7) === prevMonth);
 
   const prevNet = prevMonthTxs.reduce((sum, t) => {
     if (t.type === 'income') return sum + Number(t.amount);
@@ -536,10 +594,12 @@ function initNavigation() {
     });
   });
 
-  // Seletor de Período Global
+  // Seletor de Período Global (mês a mês com setas)
   document.getElementById('global-period-select')?.addEventListener('change', () => {
     refreshAllViews();
   });
+  document.getElementById('btn-period-prev')?.addEventListener('click', () => stepPeriodMonth(-1));
+  document.getElementById('btn-period-next')?.addEventListener('click', () => stepPeriodMonth(1));
 
   // Segmented control para gráfico de fluxo de caixa (6 meses / 12 meses)
   document.querySelectorAll('#cashflow-granularity .pill-btn').forEach(btn => {
@@ -1279,7 +1339,7 @@ function initThemeAndPrivacy() {
     
     // Atualizar gráficos para o novo contraste
     renderCashflowChart(appState.transactions, currentCashflowRange);
-    const globalPeriod = document.getElementById('global-period-select')?.value || 'current-month';
+    const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
     renderCategoryChart(filterTransactionsByPeriod(appState.transactions, globalPeriod), appState.categories);
   });
 
