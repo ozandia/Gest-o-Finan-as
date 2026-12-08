@@ -93,6 +93,10 @@ export default async function handler(req, res) {
 
       if (categories.length === 0) {
         categories = DEFAULT_CATEGORIES;
+      } else {
+        // Categorias padrão criadas depois do banco (ex.: Assinaturas & Tecnologia)
+        const known = new Set(categories.map((c) => c.id));
+        DEFAULT_CATEGORIES.forEach((c) => { if (!known.has(c.id)) categories.push(c); });
       }
 
       // 2. Buscar Contas

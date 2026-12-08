@@ -278,6 +278,24 @@ export const DEFAULT_CATEGORIES = [
     ]
   },
 
+  // 9b. Assinaturas & Tecnologia
+  {
+    id: 'cat_tech',
+    name: 'Assinaturas & Tecnologia',
+    type: 'expense',
+    icon: 'cpu',
+    color: '#0ea5e9',
+    essential: false,
+    member: 'Ambos',
+    subcategories: [
+      'Inteligência Artificial',
+      'Armazenamento em Nuvem',
+      'Software e Apps',
+      'Hospedagem e Domínios',
+      'Equipamentos'
+    ]
+  },
+
   // 10. Telefonia
   { 
     id: 'cat_telephony', 
