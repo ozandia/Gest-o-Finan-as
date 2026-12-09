@@ -3321,3 +3321,37 @@ body.app-locked {
 /* Filtro de pessoa no topo de Investimentos */
 .inv-person-bar { flex-wrap: wrap; }
 .inv-person-bar #btn-change-owner { margin-left: auto; }
+
+/* Extrato no celular: cada lançamento vira um cartão (descrição e valor sempre visíveis) */
+@media (max-width: 768px) {
+  #transactions-table { min-width: 0 !important; width: 100%; }
+  #transactions-table thead { display: none; }
+  #transactions-table tbody { display: block; }
+  #transactions-table tbody tr {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon desc   value"
+      "icon cat    date"
+      "icon acc    status"
+      "icon person actions";
+    gap: 6px 10px;
+    align-items: center;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  #transactions-table tbody td { padding: 0 !important; border: none !important; white-space: normal; }
+  #transactions-table .tx-c-icon { grid-area: icon; align-self: start; }
+  #transactions-table .tx-c-desc { grid-area: desc; min-width: 0; }
+  #transactions-table .tx-c-desc strong { font-size: 0.95rem; line-height: 1.25; word-break: break-word; }
+  #transactions-table .tx-c-value { grid-area: value; text-align: right; white-space: nowrap; font-size: 0.95rem; }
+  #transactions-table .tx-c-cat { grid-area: cat; min-width: 0; }
+  #transactions-table .tx-c-date { grid-area: date; text-align: right; font-size: 0.78rem !important; }
+  #transactions-table .tx-c-acc { grid-area: acc; min-width: 0; }
+  #transactions-table .tx-c-acc > div { flex-direction: row !important; flex-wrap: wrap; }
+  #transactions-table .tx-c-status { grid-area: status; justify-self: end; }
+  #transactions-table .tx-c-status .status-badge { flex-direction: row; gap: 4px; padding: 3px 10px; font-size: 0.75rem; }
+  #transactions-table .tx-c-person { grid-area: person; }
+  #transactions-table .tx-c-actions { grid-area: actions; justify-self: end; }
+  #transactions-table .tx-c-actions .btn-icon-tiny { width: 34px; height: 34px; }
+}

@@ -151,23 +151,23 @@ export function renderTransactionsTable(state, onStateChange, onEditTx) {
 
     return `
       <tr data-tx-id="${tx.id}">
-        <td>
+        <td class="tx-c-icon">
           <span class="tx-icon-circle ${typeClass}" style="background: var(--bg-input);">
             <i data-lucide="${typeIcon}"></i>
           </span>
         </td>
-        <td>
+        <td class="tx-c-desc">
           <div style="display: flex; flex-direction: column;">
             <strong style="color: var(--text-main);">${tx.desc}</strong>
           </div>
         </td>
-        <td>
+        <td class="tx-c-person">
           <span class="badge-person ${personKey}">
             <span class="table-avatar-icon">${AVATARS[personKey] || personEmoji}</span>
             <span>${person}</span>
           </span>
         </td>
-        <td>
+        <td class="tx-c-cat">
           <div style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start;">
             <span class="tag-badge" style="background: ${cat.color}22; color: ${cat.color};">
               <span style="width: 6px; height: 6px; border-radius: 50%; background: ${cat.color};"></span>
@@ -176,7 +176,7 @@ export function renderTransactionsTable(state, onStateChange, onEditTx) {
             ${tx.subcategory ? `<span style="font-size: 0.72rem; color: var(--text-muted); padding-left: 2px; font-weight: 500;">↳ ${tx.subcategory}</span>` : ''}
           </div>
         </td>
-        <td>
+        <td class="tx-c-acc">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
             <span class="tag-badge" style="background: var(--bg-input); border: 1px solid var(--border-color);">
               <i data-lucide="credit-card" style="width: 12px; height: 12px;"></i>
@@ -187,19 +187,19 @@ export function renderTransactionsTable(state, onStateChange, onEditTx) {
             </span>
           </div>
         </td>
-        <td class="font-mono text-muted" style="font-size: 0.85rem;">
+        <td class="tx-c-date font-mono text-muted" style="font-size: 0.85rem;">
           ${formatDate(tx.date)}
         </td>
-        <td>
+        <td class="tx-c-status">
           <button class="status-badge ${isPaid ? 'paid' : 'pending'}" data-action="toggle-status" data-id="${tx.id}" title="Clique para alterar status">
             <i data-lucide="${isPaid ? 'check' : 'clock'}" style="width: 12px; height: 12px;"></i>
             <span>${isPaid ? 'Pago' : 'Pendente'}</span>
           </button>
         </td>
-        <td class="text-right font-mono font-bold ${typeClass}">
+        <td class="tx-c-value text-right font-mono font-bold ${typeClass}">
           ${sign} ${formatCurrency(tx.amount)}
         </td>
-        <td class="text-center">
+        <td class="tx-c-actions text-center">
           <div style="display: flex; gap: 4px; justify-content: center;">
             <button class="btn-icon-tiny" data-action="edit-tx" data-id="${tx.id}" title="Editar">
               <i data-lucide="edit-3" style="width: 15px; height: 15px;"></i>
