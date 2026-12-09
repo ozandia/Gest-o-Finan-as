@@ -817,6 +817,7 @@ function openEditTransactionModal(tx) {
   document.getElementById('tx-account').value = tx.accountId;
 
   const payMethodSelect = document.getElementById('tx-payment-method');
+  setPaymentMethodOptions('all');
   if (payMethodSelect) payMethodSelect.value = tx.paymentMethod || (tx.type === 'transfer' ? 'transfer' : 'pix');
 
   setTypeTab(tx.type);
@@ -960,6 +961,35 @@ function getSplitValues() {
   };
 }
 
+const PAY_OPTIONS_EXPENSE = [
+  ['credit', '💳 Cartão'],
+  ['debit', '💳 Débito'],
+  ['pix', '⚡ Pix'],
+  ['cash', '💵 Dinheiro']
+];
+const PAY_OPTIONS_ALL = [
+  ['pix', '⚡ PIX'],
+  ['debit', '💳 Cartão de Débito'],
+  ['credit', '💳 Cartão de Crédito'],
+  ['cash', '💵 Dinheiro em Espécie'],
+  ['transfer', '🏦 Transferência / TED'],
+  ['boleto', '📄 Boleto Bancário']
+];
+
+function setPaymentMethodOptions(type) {
+  const sel = document.getElementById('tx-payment-method');
+  if (!sel) return;
+  const current = sel.value || 'pix';
+  const opts = (type === 'expense' ? PAY_OPTIONS_EXPENSE : PAY_OPTIONS_ALL).slice();
+  // Mantém um método antigo (ex.: boleto) ao editar um lançamento já existente
+  if (!opts.some(([v]) => v === current)) {
+    const old = PAY_OPTIONS_ALL.find(([v]) => v === current);
+    if (old && document.getElementById('tx-id')?.value) opts.push(old);
+  }
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  sel.value = opts.some(([v]) => v === current) ? current : 'pix';
+}
+
 function setTypeTab(type) {
   const tabs = document.querySelectorAll('.type-tab');
   tabs.forEach(tab => {
@@ -977,6 +1007,17 @@ function setTypeTab(type) {
   const groupInstallments = document.getElementById('group-tx-installments');
   const labelAccount = document.getElementById('label-tx-account');
   const currentPayMethod = document.getElementById('tx-payment-method')?.value || 'pix';
+
+  // Despesa: só Cartão / Débito / Pix / Dinheiro; sem conta e sem descrição
+  const isExpense = type === 'expense';
+  document.getElementById('group-tx-desc')?.classList.toggle('hidden', isExpense);
+  document.getElementById('group-tx-account')?.classList.toggle('hidden', isExpense);
+  const accSel = document.getElementById('tx-account');
+  if (accSel) {
+    accSel.required = !isExpense;
+    if (isExpense && !accSel.value && accSel.options.length) accSel.selectedIndex = 0;
+  }
+  setPaymentMethodOptions(type);
 
   if (isTransfer) {
     groupCategory?.classList.add('hidden');

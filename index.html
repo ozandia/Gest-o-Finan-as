@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=4.2">
+  <link rel="stylesheet" href="styles.css?v=4.3">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -1241,7 +1241,7 @@
         </div>
 
         <!-- Descrição (Opcional) -->
-        <div class="form-group">
+        <div class="form-group" id="group-tx-desc">
           <label for="tx-desc" class="form-label">Descrição <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">(opcional)</span></label>
           <input type="text" id="tx-desc" placeholder="Ex: Supermercado Carrefour, Salário, Uber (opcional)" class="form-input">
         </div>
@@ -1266,7 +1266,7 @@
 
         <div class="form-row-2">
           <!-- Conta / Cartão -->
-          <div class="form-group">
+          <div class="form-group" id="group-tx-account">
             <label for="tx-account" class="form-label" id="label-tx-account">Conta / Cartão</label>
             <select id="tx-account" class="custom-select" required>
               <!-- Preenchido via JS -->
