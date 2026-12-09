@@ -800,6 +800,7 @@ function openNewTransactionModal() {
   // Set default type to expense
   setTypeTab('expense');
   setPersonChip('Ambos');
+  resetSplit();
   updateSubcategoryDropdown('tx-category', 'tx-subcategory');
   openModal(document.getElementById('modal-transaction'));
 }
@@ -820,6 +821,7 @@ function openEditTransactionModal(tx) {
 
   setTypeTab(tx.type);
   setPersonChip(tx.person || 'Ambos');
+  resetSplit();
 
   if (tx.type !== 'transfer') {
     document.getElementById('tx-category').value = tx.categoryId;
@@ -878,6 +880,84 @@ function openEditAccountModal(account) {
   }
 
   openModal(document.getElementById('modal-account'));
+}
+
+// ===== Divisão de despesa (Ambos): quanto cada uma pagou =====
+function isSplitAvailable() {
+  const type = document.querySelector('input[name="tx-type"]:checked')?.value || 'expense';
+  const person = document.querySelector('input[name="tx-person"]:checked')?.value || 'Ambos';
+  return type === 'expense' && person === 'Ambos';
+}
+
+function isSplitOn() {
+  return isSplitAvailable() && !!document.getElementById('tx-split-enabled')?.checked;
+}
+
+function updateSplitVisibility() {
+  const group = document.getElementById('group-tx-split');
+  if (!group) return;
+  const available = isSplitAvailable();
+  group.classList.toggle('hidden', !available);
+  const on = isSplitOn();
+  document.getElementById('tx-split-fields')?.classList.toggle('hidden', !on);
+  const amountEl = document.getElementById('tx-amount');
+  if (amountEl) amountEl.readOnly = on;
+  if (on) syncSplitTotal();
+}
+
+function resetSplit() {
+  const cb = document.getElementById('tx-split-enabled');
+  if (cb) cb.checked = false;
+  ['tx-split-ozi', 'tx-split-ju'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  updateSplitVisibility();
+}
+
+function syncSplitTotal() {
+  const ozi = parseFloat(document.getElementById('tx-split-ozi')?.value) || 0;
+  const ju = parseFloat(document.getElementById('tx-split-ju')?.value) || 0;
+  const total = +(ozi + ju).toFixed(2);
+  const amountEl = document.getElementById('tx-amount');
+  if (amountEl) amountEl.value = total > 0 ? total.toFixed(2) : '';
+  const hint = document.getElementById('tx-split-hint');
+  if (hint) {
+    hint.classList.remove('error');
+    hint.textContent = total > 0
+      ? `Total: ${formatCurrency(total)} — Ozi ${formatCurrency(ozi)} + Ju ${formatCurrency(ju)}`
+      : 'O valor total é a soma das duas partes.';
+  }
+}
+
+function initSplitControls() {
+  const cb = document.getElementById('tx-split-enabled');
+  if (!cb) return;
+  cb.addEventListener('change', () => {
+    if (cb.checked) {
+      // Começa dividindo o valor já digitado meio a meio
+      const total = parseFloat(document.getElementById('tx-amount')?.value) || 0;
+      const oziEl = document.getElementById('tx-split-ozi');
+      const juEl = document.getElementById('tx-split-ju');
+      if (total > 0 && !oziEl.value && !juEl.value) {
+        const half = Math.round(total * 100 / 2) / 100;
+        oziEl.value = half.toFixed(2);
+        juEl.value = (+(total - half).toFixed(2)).toFixed(2);
+      }
+    }
+    updateSplitVisibility();
+  });
+  ['tx-split-ozi', 'tx-split-ju'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', syncSplitTotal);
+  });
+}
+
+function getSplitValues() {
+  if (!isSplitOn()) return null;
+  return {
+    Ozi: parseFloat(document.getElementById('tx-split-ozi')?.value) || 0,
+    Ju: parseFloat(document.getElementById('tx-split-ju')?.value) || 0
+  };
 }
 
 function setTypeTab(type) {
@@ -1008,6 +1088,7 @@ function initFormListeners() {
     tab.addEventListener('click', () => {
       const radio = tab.querySelector('input');
       if (radio) setTypeTab(radio.value);
+      updateSplitVisibility();
     });
   });
 
@@ -1040,8 +1121,12 @@ function initFormListeners() {
     chip.addEventListener('click', () => {
       const radio = chip.querySelector('input');
       if (radio) setPersonChip(radio.value);
+      updateSplitVisibility();
     });
   });
+
+  // Divisão de despesa entre Ozi e Ju
+  initSplitControls();
 
   // Garantia de Dígitos na cor PRETA para todos os campos monetários
   ['tx-amount', 'deposit-amount', 'budget-limit', 'receipt-extracted-amount', 'voice-interpreted-amount'].forEach(id => {
@@ -1081,7 +1166,8 @@ function initFormListeners() {
       date: document.getElementById('tx-date').value,
       paymentMethod,
       status: document.getElementById('tx-status').value,
-      installments: document.getElementById('tx-installments')?.value || '1'
+      installments: document.getElementById('tx-installments')?.value || '1',
+      split: getSplitValues()
     };
 
     const success = saveTransactionFromForm(formData, appState, refreshAllViews);

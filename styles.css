@@ -3383,3 +3383,16 @@ body.app-locked {
 .legend-detail-value { font-size: 0.85rem; white-space: nowrap; }
 .legend-detail-total { display: flex; justify-content: space-between; padding: 8px 4px 2px; font-size: 0.8rem; color: var(--text-muted); }
 .legend-detail-total strong { color: var(--text-main); }
+
+/* ===== Divisão de despesa entre Ozi e Ju ===== */
+.split-group { margin-top: -0.25rem; }
+.split-toggle { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-primary, inherit); }
+.split-toggle input { width: 18px; height: 18px; accent-color: var(--accent-primary, #6366f1); }
+.split-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.6rem; padding: 0.75rem; border-radius: 12px; background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.18); }
+.split-fields.hidden, .split-group.hidden { display: none; }
+.split-field .form-label { font-size: 0.8rem; }
+.split-hint { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.78rem; }
+.split-hint.error { color: #ef4444; }
+.split-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.split-field { min-width: 0; }
+.split-field .form-input { width: 100%; box-sizing: border-box; }

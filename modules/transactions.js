@@ -295,6 +295,49 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
   const defaultDesc = cleanSubcat || catObj?.name || (type === 'transfer' ? 'Transferência entre Contas' : 'Lançamento');
   const finalDesc = (desc && desc.trim()) ? desc.trim() : defaultDesc;
 
+  // Despesa de Ambos com valor separado: vira um lançamento para cada pessoa
+  const split = formData.split;
+  if (split && type === 'expense' && (person || 'Ambos') === 'Ambos') {
+    const parts = [['Ozi', +(+split.Ozi || 0).toFixed(2)], ['Ju', +(+split.Ju || 0).toFixed(2)]]
+      .filter(([, v]) => v > 0);
+    if (!parts.length) {
+      showToast('Informe quanto Ozi e/ou Ju pagou.', 'error');
+      return false;
+    }
+    if (id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+    }
+    const splitGroupId = generateId('split');
+    const numInstallments = cleanPaymentMethod === 'credit' ? (parseInt(installments, 10) || 1) : 1;
+    const baseDate = new Date(date + 'T00:00:00');
+    parts.forEach(([who, value]) => {
+      const instAmount = +(value / numInstallments).toFixed(2);
+      for (let i = 0; i < numInstallments; i++) {
+        const instDate = new Date(baseDate);
+        instDate.setMonth(instDate.getMonth() + i);
+        state.transactions.push({
+          id: generateId('tx'),
+          type,
+          person: who,
+          desc: numInstallments > 1 ? `${finalDesc} (${i + 1}/${numInstallments})` : finalDesc,
+          amount: instAmount,
+          categoryId,
+          subcategory: cleanSubcat,
+          accountId,
+          destAccountId: null,
+          paymentMethod: cleanPaymentMethod,
+          date: instDate.toISOString().split('T')[0],
+          status: i === 0 ? status : 'pending',
+          splitGroupId
+        });
+      }
+    });
+    const resumo = parts.map(([who, v]) => `${who} ${formatCurrency(v)}`).join(' + ');
+    showToast(`Despesa dividida: ${resumo}`, 'success');
+    onStateChange();
+    return true;
+  }
+
   if (id) {
     // Edição de transação existente
     const idx = state.transactions.findIndex(t => t.id === id);

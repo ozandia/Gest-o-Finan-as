@@ -3,7 +3,7 @@
  * - Arquivos do app ficam em cache para abrir sem internet
  * - /api/* sempre vai para a rede (sincronização com o banco)
  */
-const VERSION = 'v23';
+const VERSION = 'v24';
 const APP_CACHE = `app-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const APP_SHELL = [
