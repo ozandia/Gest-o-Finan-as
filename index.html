@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=3.8">
+  <link rel="stylesheet" href="styles.css?v=3.9">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -938,6 +938,17 @@
             </div>
           </div>
 
+          <!-- De quem são os investimentos mostrados (mesma escolha da Visão Geral) -->
+          <div class="dash-person-bar inv-person-bar">
+            <span class="dash-person-label">Ver:</span>
+            <div class="pill-segmented-control" id="inv-filter-person" role="group" aria-label="Ver investimentos de">
+              <button type="button" class="pill-btn active" data-person="all">Ambas</button>
+              <button type="button" class="pill-btn" data-person="Ozi">Ozi</button>
+              <button type="button" class="pill-btn" data-person="Ju">Ju</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-change-owner"><i data-lucide="users"></i> <span>Trocar titular</span></button>
+          </div>
+
           <!-- Abas -->
           <div class="inv-tabs" role="tablist">
             <button type="button" class="inv-tab-btn active" data-inv-tab="inv-tab-portfolio" role="tab">
@@ -987,14 +998,6 @@
 
             <div class="section-divider-title" style="margin-top: 24px;">
               <h3>Carteira da Família Martins</h3>
-              <div class="inv-filter-row">
-                <select id="inv-filter-person" class="custom-select">
-                  <option value="all">👥 Ambas</option>
-                  <option value="Ozi">👩 Ozi</option>
-                  <option value="Ju">👩 Ju</option>
-                </select>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-change-owner"><i data-lucide="users"></i> <span>Trocar titular</span></button>
-              </div>
             </div>
             <div class="card">
               <div class="card-body">
