@@ -137,6 +137,8 @@ export function renderCashflowChart(transactions, range = '6months') {
   });
 }
 
+let openCategoryKey = null;
+
 export function renderCategoryChart(transactions, categories) {
   if (typeof Chart === 'undefined') return; // biblioteca de gráficos ainda não carregada (ex.: offline)
   const canvas = document.getElementById('canvas-categories');
@@ -186,22 +188,65 @@ export function renderCategoryChart(transactions, categories) {
   const data = activeCategories.map(c => c.total);
   const bgColors = activeCategories.map(c => c.color || '#6366f1');
 
-  // Renderizar legenda HTML customizada
+  // Legenda: tocar numa categoria abre, logo abaixo dela, a lista dos gastos dessa categoria
+  const keyOf = (t) => (catMap[t.categoryId] && t.categoryId !== undefined ? t.categoryId : 'cat_other');
+  activeCategories.forEach(c => {
+    c.key = Object.keys(catMap).find(k => catMap[k] === c);
+    c.items = expenseTxs.filter(t => keyOf(t) === c.key)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || Number(b.amount) - Number(a.amount));
+  });
+  if (openCategoryKey && !activeCategories.some(c => c.key === openCategoryKey)) openCategoryKey = null;
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const fmtDate = (iso) => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}/${m}/${y}` : ''; };
+  const detailHtml = (c) => `
+      <div class="legend-detail">
+        ${c.items.map(t => `
+          <div class="legend-detail-row">
+            <div class="legend-detail-info">
+              <span class="legend-detail-desc">${esc(t.desc)}</span>
+              <span class="legend-detail-meta">${fmtDate(t.date)} • ${esc(t.person || 'Ambos')}${t.subcategory ? ` • ${esc(t.subcategory)}` : ''}${t.paymentMethod === 'credit' ? ' • cartão' : ''}${t.status === 'pending' ? ' • a pagar' : ''}</span>
+            </div>
+            <span class="font-mono legend-detail-value">${formatCurrency(t.amount)}</span>
+          </div>`).join('')}
+        <div class="legend-detail-total">
+          <span>${c.items.length} ${c.items.length === 1 ? 'lançamento' : 'lançamentos'}</span>
+          <strong class="font-mono">${formatCurrency(c.total)}</strong>
+        </div>
+      </div>`;
+
   legendContainer.innerHTML = activeCategories.map(c => {
     const percent = totalExpense > 0 ? ((c.total / totalExpense) * 100).toFixed(1) : 0;
+    const open = c.key === openCategoryKey;
     return `
-      <div class="legend-item">
-        <div style="display: flex; align-items: center; min-width: 0;">
-          <span class="legend-color-dot" style="background-color: ${c.color};"></span>
-          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="${c.name}">${c.name}</span>
+      <div class="legend-group ${open ? 'open' : ''}">
+        <div class="legend-item legend-item-clickable" role="button" tabindex="0" aria-expanded="${open}" data-cat-key="${esc(c.key)}" title="Ver os gastos de ${esc(c.name)}">
+          <div style="display: flex; align-items: center; min-width: 0;">
+            <span class="legend-color-dot" style="background-color: ${c.color};"></span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="${esc(c.name)}">${esc(c.name)}</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <span class="font-mono font-semibold">${formatCurrency(c.total)}</span>
+            <span class="badge">${percent}%</span>
+            <span class="legend-chevron">${open ? '▴' : '▾'}</span>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <span class="font-mono font-semibold">${formatCurrency(c.total)}</span>
-          <span class="badge">${percent}%</span>
-        </div>
+        ${open ? detailHtml(c) : ''}
       </div>
     `;
   }).join('');
+
+  const toggleCategory = (key) => {
+    openCategoryKey = openCategoryKey === key ? null : key;
+    renderCategoryChart(transactions, categories);
+    if (openCategoryKey) {
+      legendContainer.querySelector(`[data-cat-key="${CSS.escape(openCategoryKey)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  };
+  legendContainer.querySelectorAll('[data-cat-key]').forEach(el => {
+    el.addEventListener('click', () => toggleCategory(el.dataset.catKey));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCategory(el.dataset.catKey); } });
+  });
 
   const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
 
@@ -223,6 +268,9 @@ export function renderCategoryChart(transactions, categories) {
       responsive: true,
       maintainAspectRatio: false,
       cutout: '70%',
+      onClick: (evt, elements) => {
+        if (elements.length) toggleCategory(activeCategories[elements[0].index].key);
+      },
       plugins: {
         legend: { display: false },
         tooltip: {

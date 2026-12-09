@@ -3,6 +3,7 @@
  */
 
 import { formatCurrency, generateId, showToast } from './utils.js';
+import { DEFAULT_CATEGORIES } from './storage.js';
 
 let parsedRowsBuffer = [];
 
@@ -82,13 +83,34 @@ export function initSpreadsheetImport(state, onStateChange) {
       return;
     }
 
-    // Adicionar transações ao estado
+    // Lançamento que já existe (mesma data, descrição, valor, tipo e pessoa) não é duplicado:
+    // só atualiza categoria, subcategoria, conta e forma de pagamento.
+    const used = new Set();
+    const sameTx = (a, b) => a.date === b.date && a.type === b.type &&
+      Math.round(Number(a.amount) * 100) === Math.round(Number(b.amount) * 100) &&
+      normText(a.desc) === normText(b.desc) && (a.person || 'Ambos') === (b.person || 'Ambos');
+    let added = 0;
+    let updated = 0;
     selectedRows.forEach(row => {
-      state.transactions.unshift(row);
+      const existing = state.transactions.find(t => !used.has(t.id) && sameTx(t, row));
+      if (existing) {
+        used.add(existing.id);
+        existing.categoryId = row.categoryId;
+        existing.subcategory = row.subcategory || null;
+        if (row.accountId) existing.accountId = row.accountId;
+        if (row.paymentMethod) existing.paymentMethod = row.paymentMethod;
+        updated++;
+      } else {
+        state.transactions.unshift(row);
+        used.add(row.id);
+        added++;
+      }
     });
 
     onStateChange();
-    showToast(`${selectedRows.length} gastos importados com sucesso!`, 'success');
+    showToast(updated
+      ? `${added} novos lançamentos; ${updated} já existiam e foram atualizados (sem duplicar).`
+      : `${added} gastos importados com sucesso!`, 'success', 6000);
 
     // Resetar visualização do preview
     resetSpreadsheetPreview();
@@ -179,6 +201,28 @@ export function parseSpreadsheetText(text, state, fileName = '') {
 
 /* ---------------- Planilha com títulos de coluna ---------------- */
 
+/**
+ * Acha a categoria pelo nome mesmo que ela tenha outro nome no app
+ * (ex.: planilha "Mercado e Alimentação" e app "Alimentação").
+ */
+function findCategoryByText(state, catText, raw, type) {
+  const cats = state.categories || [];
+  const exact = cats.find(c => normText(c.name) === catText || c.id === raw);
+  if (exact) return exact;
+  // Nome padrão do sistema -> mesma categoria (pelo id), mesmo se foi renomeada
+  const def = DEFAULT_CATEGORIES.find(c => normText(c.name) === catText);
+  if (def) {
+    const byId = cats.find(c => c.id === def.id);
+    if (byId) return byId;
+  }
+  // Nome parecido: um contém o outro (só categorias do mesmo tipo)
+  const sameType = cats.filter(c => !c.type || c.type === type);
+  return sameType.find(c => {
+    const n = normText(c.name);
+    return n.length >= 4 && (catText.includes(n) || n.includes(catText));
+  }) || null;
+}
+
 const normText = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 function splitLine(line) {
@@ -249,7 +293,7 @@ function parseRowWithHeaders(cols, map, defaultPerson, defaultAccount, state) {
 
   // Categoria pelo nome (ou id); se não achar, sugere pela descrição
   const catText = normText(get('category'));
-  let category = catText ? state.categories.find(c => normText(c.name) === catText || c.id === get('category')) : null;
+  let category = catText ? findCategoryByText(state, catText, get('category'), type) : null;
   let subcategory = get('subcategory') || null;
   if (!category) {
     const suggestion = suggestCategoryAndSubcategory(desc, type, defaultPerson);
