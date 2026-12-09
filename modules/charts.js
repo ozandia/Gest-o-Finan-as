@@ -30,13 +30,13 @@ export function renderCashflowChart(transactions, range = '6months') {
     const yLabel = d.getFullYear().toString().slice(-2);
     labels.push(`${mLabel}/${yLabel}`);
 
-    // Filtrar transações desse mês
+    // Filtrar transações desse mês (pagas e a pagar, como nos cards do mês)
     const y = d.getFullYear();
     const m = d.getMonth();
 
     const mIncome = transactions
       .filter(t => {
-        if (t.type !== 'income' || t.status !== 'paid') return false;
+        if (t.type !== 'income' || !t.date) return false;
         const [tY, tM] = t.date.split('-').map(Number);
         return tY === y && (tM - 1) === m;
       })
@@ -44,7 +44,7 @@ export function renderCashflowChart(transactions, range = '6months') {
 
     const mExpense = transactions
       .filter(t => {
-        if (t.type !== 'expense' || t.status !== 'paid') return false;
+        if (t.type !== 'expense' || !t.date) return false;
         const [tY, tM] = t.date.split('-').map(Number);
         return tY === y && (tM - 1) === m;
       })
@@ -128,7 +128,7 @@ export function renderCashflowChart(transactions, range = '6months') {
             color: textColor,
             font: { family: 'JetBrains Mono', size: 11 },
             callback: function (val) {
-              return 'R$ ' + (val >= 1000 ? (val / 1000).toFixed(0) + 'k' : val);
+              return 'R$ ' + (val >= 1000 ? (val / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : val);
             }
           }
         }
