@@ -3355,3 +3355,31 @@ body.app-locked {
   #transactions-table .tx-c-actions { grid-area: actions; justify-self: end; }
   #transactions-table .tx-c-actions .btn-icon-tiny { width: 34px; height: 34px; }
 }
+
+/* Distribuição de Gastos: categoria clicável com a lista dos gastos */
+.legend-group { display: flex; flex-direction: column; }
+.legend-item-clickable { cursor: pointer; border-radius: 8px; }
+.legend-item-clickable:hover, .legend-group.open > .legend-item-clickable { background: var(--bg-input); }
+.legend-chevron { color: var(--text-muted); font-size: 0.8rem; width: 12px; text-align: center; }
+.legend-detail {
+  margin: 4px 0 10px 18px;
+  padding: 6px 0 6px 12px;
+  border-left: 2px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.legend-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px dashed var(--border-color);
+}
+.legend-detail-info { display: flex; flex-direction: column; min-width: 0; }
+.legend-detail-desc { font-size: 0.85rem; font-weight: 600; color: var(--text-main); overflow-wrap: anywhere; }
+.legend-detail-meta { font-size: 0.72rem; color: var(--text-muted); }
+.legend-detail-value { font-size: 0.85rem; white-space: nowrap; }
+.legend-detail-total { display: flex; justify-content: space-between; padding: 8px 4px 2px; font-size: 0.8rem; color: var(--text-muted); }
+.legend-detail-total strong { color: var(--text-main); }
