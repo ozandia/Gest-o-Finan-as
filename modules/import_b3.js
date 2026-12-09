@@ -11,6 +11,7 @@
  * diferentes fica separado.
  */
 
+import { getViewPerson } from './person_filter.js';
 import { formatCurrency, formatDate, generateId, showToast } from './utils.js';
 import { createLinkedTransaction } from './projections.js';
 
@@ -665,8 +666,15 @@ let loadedFile = null;
 
 function rebuildPreview() {
   if (!loadedFile) return;
-  const person = document.getElementById('b3-import-person').value || 'Ambos';
+  const person = document.getElementById('b3-import-person').value;
   const preview = document.getElementById('b3-import-preview');
+  if (!person) {
+    pendingImport = null;
+    preview.innerHTML = '<p class="text-danger">Escolha de quem é este arquivo (Ju, Ozi ou Ambas) antes de importar.</p>';
+    document.getElementById('b3-import-step2').classList.remove('hidden');
+    document.getElementById('btn-b3-confirm').disabled = true;
+    return;
+  }
   try {
     if (isPositionWorkbook(loadedFile.sheets)) {
       pendingImport = buildPosition(loadedFile.sheets, getState(), person, loadedFile.name);
@@ -700,6 +708,12 @@ function openModal() {
   const acc = document.getElementById('b3-import-account');
   const state = getState();
   if (acc && state) acc.innerHTML = (state.accounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  // Titular começa vazio (ou na pessoa escolhida em "Ver"), para não importar no nome errado
+  const personSel = document.getElementById('b3-import-person');
+  if (personSel) {
+    const view = getViewPerson();
+    personSel.value = view === 'Ju' || view === 'Ozi' ? view : '';
+  }
   modal.classList.add('active');
   modal.setAttribute('aria-hidden', 'false');
   if (window.lucide) window.lucide.createIcons();
