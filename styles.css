@@ -3314,3 +3314,6 @@ body.app-locked {
   margin-left: 12px;
 }
 .investment-group-items .investment-item-card { padding-top: 10px; padding-bottom: 10px; }
+
+/* Lançamentos do mês na Visão Geral: lista completa com rolagem */
+#dashboard-recent-txs { max-height: 460px; overflow-y: auto; }

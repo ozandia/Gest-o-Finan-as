@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=3.7">
+  <link rel="stylesheet" href="styles.css?v=3.8">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -295,7 +295,7 @@
                 <i data-lucide="arrow-up-right"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Gastos do Mês</span>
+                <span class="kpi-label">Despesas do Mês</span>
                 <h3 class="kpi-value money-value text-danger" id="kpi-total-expense">R$ 0,00</h3>
                 <div class="kpi-trend" id="kpi-expense-pending">
                   <span class="trend-text text-muted" id="kpi-expense-pending-text">tudo pago</span>
@@ -309,7 +309,7 @@
                 <i data-lucide="piggy-bank"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Sobra do Mês</span>
+                <span class="kpi-label">Saldo Líquido do Mês</span>
                 <h3 class="kpi-value money-value" id="kpi-net-savings">R$ 0,00</h3>
                 <div class="kpi-trend">
                   <span class="trend-text text-muted" id="kpi-savings-rate">entradas − gastos</span>
@@ -438,8 +438,8 @@
             <div class="card">
               <div class="card-header">
                 <div class="card-title-group">
-                  <h3 class="card-title">Transações Recentes</h3>
-                  <p class="card-subtitle">Últimas movimentações registradas</p>
+                  <h3 class="card-title">Lançamentos do Mês</h3>
+                  <p class="card-subtitle" id="dashboard-recent-subtitle">Entradas e despesas do período</p>
                 </div>
                 <button class="btn-link" data-view-target="transactions">Ver extrato <i data-lucide="chevron-right"></i></button>
               </div>
@@ -989,10 +989,9 @@
               <h3>Carteira da Família Martins</h3>
               <div class="inv-filter-row">
                 <select id="inv-filter-person" class="custom-select">
-                  <option value="all">👥 Todos os titulares</option>
-                  <option value="Ju">👩 Ju</option>
+                  <option value="all">👥 Ambas</option>
                   <option value="Ozi">👩 Ozi</option>
-                  <option value="Ambos">👥 Ambas</option>
+                  <option value="Ju">👩 Ju</option>
                 </select>
               </div>
             </div>

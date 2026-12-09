@@ -10,6 +10,7 @@ import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
 import { renderGoalsView } from './goals.js';
+import { getViewPerson, setViewPerson, matchesViewPerson } from './person_filter.js';
 import { renderAccountsView, calculateAccountBalances } from './accounts.js';
 import { renderReportsView } from './reports.js';
 import { AVATARS } from './avatars.js';
@@ -164,15 +165,21 @@ function stepPeriodMonth(delta) {
 // ==========================================
 // Filtro de pessoa da Visão Geral: Ambas (tudo), Ozi ou Ju
 // ==========================================
-const DASH_PERSON_KEY = 'gestao_fin_dash_person_v1';
-let dashPerson = localStorage.getItem(DASH_PERSON_KEY) || 'all';
+/** Despesa no cartão de crédito (forma de pagamento crédito ou conta do tipo cartão) */
+function isCardExpense(tx) {
+  if (tx.type !== 'expense') return false;
+  if (tx.paymentMethod) return tx.paymentMethod === 'credit';
+  return appState.accounts.find(a => a.id === tx.accountId)?.type === 'credit';
+}
 
 function dashboardTxs() {
-  if (dashPerson === 'all') return appState.transactions;
-  return appState.transactions.filter(t => (t.person || 'Ambos') === dashPerson);
+  const view = getViewPerson();
+  if (view === 'all') return appState.transactions;
+  return appState.transactions.filter(t => matchesViewPerson(t.person || 'Ambos', view));
 }
 
 function applyDashPersonUI() {
+  const dashPerson = getViewPerson();
   document.querySelectorAll('#dash-person-filter .pill-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.person === dashPerson));
   const ju = document.querySelector('.member-revenue-card.ju-card');
@@ -185,8 +192,7 @@ function applyDashPersonUI() {
 function initDashPersonFilter() {
   document.querySelectorAll('#dash-person-filter .pill-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      dashPerson = btn.dataset.person;
-      localStorage.setItem(DASH_PERSON_KEY, dashPerson);
+      setViewPerson(btn.dataset.person);
       applyDashPersonUI();
       refreshAllViews();
     });
@@ -199,6 +205,7 @@ function initDashPersonFilter() {
  */
 function refreshAllViews() {
   saveState(appState);
+  applyDashPersonUI();
   syncPeriodOptions();
 
   updateKPICards();
@@ -258,9 +265,11 @@ function updateKPICards() {
   const kpiTotalExpense = document.getElementById('kpi-total-expense');
   if (kpiTotalExpense) kpiTotalExpense.textContent = formatCurrency(totalExpense);
   const expenseText = document.getElementById('kpi-expense-pending-text');
-  if (expenseText) expenseText.textContent = pendingExpense > 0
-    ? `${formatCurrency(pendingExpense)} ainda a pagar`
-    : (totalExpense > 0 ? 'tudo pago' : 'nenhum gasto lançado');
+  const expenseTxs = periodTxs.filter(t => t.type === 'expense');
+  const cardTotal = expenseTxs.filter(isCardExpense).reduce((sum, t) => sum + Number(t.amount || 0), 0);
+  if (expenseText) expenseText.textContent = expenseTxs.length
+    ? `${expenseTxs.length} ${expenseTxs.length === 1 ? 'lançamento' : 'lançamentos'} • ${formatCurrency(cardTotal)} no cartão`
+    : 'nenhuma despesa lançada';
 
   // Sobra do mês = entradas − gastos
   const netSavings = totalIncome - totalExpense;
@@ -271,9 +280,9 @@ function updateKPICards() {
   }
   const rateEl = document.getElementById('kpi-savings-rate');
   if (rateEl) {
-    if (totalIncome <= 0) rateEl.textContent = totalExpense > 0 ? 'sem entradas neste mês' : 'entradas − gastos';
-    else if (netSavings >= 0) rateEl.textContent = `${((netSavings / totalIncome) * 100).toFixed(0)}% das entradas sobrou`;
-    else rateEl.textContent = 'gastou mais do que entrou';
+    if (netSavings > 0) rateEl.textContent = totalIncome > 0 ? `sobra no mês (${((netSavings / totalIncome) * 100).toFixed(0)}% das entradas)` : 'sobra no mês';
+    else if (netSavings < 0) rateEl.textContent = `faltam ${formatCurrency(-netSavings)} para cobrir as despesas`;
+    else rateEl.textContent = 'entradas − despesas';
   }
 
   // ==========================================
@@ -337,12 +346,21 @@ function renderDashboardRecentTxs() {
   const container = document.getElementById('dashboard-recent-txs');
   if (!container) return;
 
-  const sorted = [...dashboardTxs()]
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
-    .slice(0, 5);
+  // Todos os lançamentos do período escolhido (respeita o filtro de pessoa)
+  const globalPeriod = document.getElementById('global-period-select')?.value || monthKey();
+  const sorted = filterTransactionsByPeriod(dashboardTxs(), globalPeriod)
+    .filter(t => t.type === 'income' || t.type === 'expense')
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+  const sub = document.getElementById('dashboard-recent-subtitle');
+  if (sub) {
+    const nExp = sorted.filter(t => t.type === 'expense').length;
+    const nInc = sorted.length - nExp;
+    sub.textContent = `${nExp} ${nExp === 1 ? 'despesa' : 'despesas'} e ${nInc} ${nInc === 1 ? 'entrada' : 'entradas'} no período`;
+  }
 
   if (sorted.length === 0) {
-    container.innerHTML = `<p class="text-muted text-center" style="padding: 20px;">Nenhuma transação recente.</p>`;
+    container.innerHTML = `<p class="text-muted text-center" style="padding: 20px;">Nenhum lançamento neste período.</p>`;
     return;
   }
 
@@ -364,7 +382,7 @@ function renderDashboardRecentTxs() {
           </div>
           <div class="tx-compact-info">
             <span class="tx-compact-title">${tx.desc}</span>
-            <span class="tx-compact-meta">${formatDate(tx.date)} • ${personEmoji} ${person} • ${acc.name} • ${cat.name}</span>
+            <span class="tx-compact-meta">${formatDate(tx.date)} • ${personEmoji} ${person} • ${acc.name}${isCardExpense(tx) ? ' (cartão)' : ''} • ${cat.name}${tx.status === 'pending' ? ' • a pagar' : ''}</span>
           </div>
         </div>
         <div class="tx-compact-amount ${isIncome ? 'text-success' : 'text-danger'}">

@@ -13,6 +13,7 @@
  * Premissas e preferências do simulador ficam em state.investmentSettings.
  */
 
+import { getViewPerson, setViewPerson, matchesViewPerson } from './person_filter.js';
 import { formatCurrency, formatDate, generateId, showToast } from './utils.js';
 
 let projectionChartInstance = null;
@@ -265,7 +266,10 @@ export function initProjections(state, onStateChange) {
   initMovementForm();
   initSimulationControls();
 
-  document.getElementById('inv-filter-person')?.addEventListener('change', () => renderInvestmentsList(stateRef, onChangeRef));
+  document.getElementById('inv-filter-person')?.addEventListener('change', (e) => {
+    setViewPerson(e.target.value);
+    if (onChangeRef) onChangeRef(); else renderInvestmentsList(stateRef);
+  });
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModalById(btn.getAttribute('data-close-modal')));
   });
@@ -315,12 +319,29 @@ function populateAccountSelect(selectId, selected) {
 
 /* ============================== Lista da carteira ============================== */
 
+/** Recorte do estado conforme a pessoa escolhida (Ambas, Ozi ou Ju) */
+function viewState(state) {
+  const view = getViewPerson();
+  const settings = getSettings(state);
+  normalizeInvestments(state);
+  if (view === 'all') return state;
+  return {
+    ...state,
+    investmentSettings: settings,
+    investments: state.investments.filter((i) => matchesViewPerson(i.person, view)),
+    transactions: (state.transactions || []).filter((t) => matchesViewPerson(t.person || 'Ambos', view))
+  };
+}
+
 export function renderInvestmentsList(state, onStateChange) {
   stateRef = state;
   if (onStateChange) onChangeRef = onStateChange;
-  const p = computePortfolio(state);
-  const passive = computePassiveIncome(state);
-  const cost = currentMonthlyCost(state);
+  const personSelect = document.getElementById('inv-filter-person');
+  if (personSelect) personSelect.value = getViewPerson();
+  const vs = viewState(state);
+  const p = computePortfolio(vs);
+  const passive = computePassiveIncome(vs);
+  const cost = currentMonthlyCost(vs);
 
   setText('kpi-investments-total', formatCurrency(p.total));
   setText('kpi-investments-count', `${p.investments.length} ${p.investments.length === 1 ? 'ativo' : 'ativos'} • ~${pct(p.weightedYield)} a.a.`);
@@ -365,14 +386,13 @@ const expandedGroups = new Set();
 function renderPortfolioCards(p) {
   const container = document.getElementById('investments-portfolio-list');
   if (!container) return;
-  const filter = document.getElementById('inv-filter-person')?.value || 'all';
-  const list = p.investments.filter((i) => filter === 'all' || i.person === filter);
+  const list = p.investments;
 
   if (list.length === 0) {
     container.innerHTML = `
       <div class="empty-state-box" style="padding: 28px 16px; text-align: center;">
         <i data-lucide="coins" class="text-muted" style="width: 40px; height: 40px; margin-bottom: 8px;"></i>
-        <p class="text-muted" style="font-size: 0.88rem;">${p.investments.length ? 'Nenhum investimento para este titular.' : 'Nenhum investimento cadastrado ainda.'}</p>
+        <p class="text-muted" style="font-size: 0.88rem;">${(stateRef?.investments || []).length ? 'Nenhum investimento desta pessoa.' : 'Nenhum investimento cadastrado ainda.'}</p>
         <p class="text-muted" style="font-size: 0.78rem; margin-top: 4px;">Cadastre CDBs, Tesouro, Caixinhas, FIIs, Ações e Previdência da família.</p>
         <button class="btn btn-primary btn-sm" id="btn-empty-add-investment" style="margin-top: 12px;">
           <i data-lucide="plus"></i> <span>Cadastrar Investimento</span>
@@ -1002,8 +1022,9 @@ function durationLabel(months) {
   return [y ? `${y} ${y === 1 ? 'ano' : 'anos'}` : '', m ? `${m} ${m === 1 ? 'mês' : 'meses'}` : ''].filter(Boolean).join(' e ');
 }
 
-export function renderFreedomSimulator(state) {
+export function renderFreedomSimulator(fullState) {
   if (typeof document === 'undefined' || !document.getElementById('free-kpi-number')) return;
+  const state = viewState(fullState);
   const p = computePortfolio(state);
   const s = p.settings;
   const passive = computePassiveIncome(state);
