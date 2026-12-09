@@ -921,6 +921,17 @@
 
         <!-- ==================== VIEW 10: INVESTIMENTOS & SIMULADOR DE LIBERDADE ==================== -->
         <section class="view-section" id="view-projections">
+          <!-- De quem são os investimentos mostrados (mesma escolha da Visão Geral) -->
+          <div class="dash-person-bar inv-person-bar">
+            <span class="dash-person-label">Ver:</span>
+            <div class="pill-segmented-control" id="inv-filter-person" role="group" aria-label="Ver investimentos de">
+              <button type="button" class="pill-btn active" data-person="all">Ambas</button>
+              <button type="button" class="pill-btn" data-person="Ozi">Ozi</button>
+              <button type="button" class="pill-btn" data-person="Ju">Ju</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-change-owner"><i data-lucide="users"></i> <span>Trocar titular</span></button>
+          </div>
+
           <div class="view-header">
             <div>
               <h1 class="view-title">Investimentos & Liberdade Financeira</h1>
@@ -936,17 +947,6 @@
                 <span>Novo Investimento</span>
               </button>
             </div>
-          </div>
-
-          <!-- De quem são os investimentos mostrados (mesma escolha da Visão Geral) -->
-          <div class="dash-person-bar inv-person-bar">
-            <span class="dash-person-label">Ver:</span>
-            <div class="pill-segmented-control" id="inv-filter-person" role="group" aria-label="Ver investimentos de">
-              <button type="button" class="pill-btn active" data-person="all">Ambas</button>
-              <button type="button" class="pill-btn" data-person="Ozi">Ozi</button>
-              <button type="button" class="pill-btn" data-person="Ju">Ju</button>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-change-owner"><i data-lucide="users"></i> <span>Trocar titular</span></button>
           </div>
 
           <!-- Abas -->
