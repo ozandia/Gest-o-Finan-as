@@ -607,6 +607,19 @@ function initNavigation() {
     openSidebarMobile();
   });
 
+  // Card "Despesas do Mês": abre Transações já filtrado nas despesas do mês (e da pessoa escolhida)
+  const expenseCard = document.getElementById('kpi-expense-card');
+  const openExpenses = () => {
+    const typeSel = document.getElementById('tx-filter-type');
+    const personSel = document.getElementById('tx-filter-person');
+    if (typeSel) typeSel.value = 'expense';
+    if (personSel) personSel.value = getViewPerson();
+    typeSel?.dispatchEvent(new Event('change'));
+    switchView('transactions');
+  };
+  expenseCard?.addEventListener('click', openExpenses);
+  expenseCard?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openExpenses(); } });
+
   // Botões de link dentro de cards
   document.querySelectorAll('[data-view-target]').forEach(btn => {
     btn.addEventListener('click', () => {

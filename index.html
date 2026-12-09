@@ -289,13 +289,13 @@
               </div>
             </div>
 
-            <!-- Card 3: Gastos do Mês -->
-            <div class="kpi-card card-glow-danger">
+            <!-- Card 3: Gastos do Mês (toque abre Transações com as despesas) -->
+            <div class="kpi-card card-glow-danger kpi-clickable" id="kpi-expense-card" role="button" tabindex="0" title="Ver as despesas em Transações">
               <div class="kpi-icon-badge bg-danger-soft">
                 <i data-lucide="arrow-up-right"></i>
               </div>
               <div class="kpi-body">
-                <span class="kpi-label">Despesas do Mês</span>
+                <span class="kpi-label">Despesas do Mês <i data-lucide="chevron-right" class="kpi-info-icon"></i></span>
                 <h3 class="kpi-value money-value text-danger" id="kpi-total-expense">R$ 0,00</h3>
                 <div class="kpi-trend" id="kpi-expense-pending">
                   <span class="trend-text text-muted" id="kpi-expense-pending-text">tudo pago</span>
