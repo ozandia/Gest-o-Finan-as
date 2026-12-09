@@ -10,6 +10,7 @@ import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
 import { renderGoalsView } from './goals.js';
+import { getViewPerson, setViewPerson, matchesViewPerson } from './person_filter.js';
 import { renderAccountsView, calculateAccountBalances } from './accounts.js';
 import { renderReportsView } from './reports.js';
 import { AVATARS } from './avatars.js';
@@ -164,15 +165,14 @@ function stepPeriodMonth(delta) {
 // ==========================================
 // Filtro de pessoa da Visão Geral: Ambas (tudo), Ozi ou Ju
 // ==========================================
-const DASH_PERSON_KEY = 'gestao_fin_dash_person_v1';
-let dashPerson = localStorage.getItem(DASH_PERSON_KEY) || 'all';
-
 function dashboardTxs() {
-  if (dashPerson === 'all') return appState.transactions;
-  return appState.transactions.filter(t => (t.person || 'Ambos') === dashPerson);
+  const view = getViewPerson();
+  if (view === 'all') return appState.transactions;
+  return appState.transactions.filter(t => matchesViewPerson(t.person || 'Ambos', view));
 }
 
 function applyDashPersonUI() {
+  const dashPerson = getViewPerson();
   document.querySelectorAll('#dash-person-filter .pill-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.person === dashPerson));
   const ju = document.querySelector('.member-revenue-card.ju-card');
@@ -185,8 +185,7 @@ function applyDashPersonUI() {
 function initDashPersonFilter() {
   document.querySelectorAll('#dash-person-filter .pill-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      dashPerson = btn.dataset.person;
-      localStorage.setItem(DASH_PERSON_KEY, dashPerson);
+      setViewPerson(btn.dataset.person);
       applyDashPersonUI();
       refreshAllViews();
     });
@@ -199,6 +198,7 @@ function initDashPersonFilter() {
  */
 function refreshAllViews() {
   saveState(appState);
+  applyDashPersonUI();
   syncPeriodOptions();
 
   updateKPICards();
