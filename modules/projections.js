@@ -270,8 +270,43 @@ export function initProjections(state, onStateChange) {
     setViewPerson(e.target.value);
     if (onChangeRef) onChangeRef(); else renderInvestmentsList(stateRef);
   });
+  initChangeOwner();
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModalById(btn.getAttribute('data-close-modal')));
+  });
+}
+
+/** Troca o titular de todos os investimentos de uma pessoa (ex.: importados no nome errado) */
+function initChangeOwner() {
+  const from = document.getElementById('owner-from');
+  const to = document.getElementById('owner-to');
+  const preview = document.getElementById('owner-preview');
+  const btn = document.getElementById('btn-confirm-owner');
+  const label = (v) => (v === 'Ju' ? 'Ju' : v === 'Ozi' ? 'Ozi' : 'Ambas');
+  const selected = () => (stateRef?.investments || []).filter((i) => (i.person || 'Ambos') === from.value);
+  const update = () => {
+    const list = selected();
+    const total = list.reduce((s, i) => s + num(i.currentAmount), 0);
+    const same = from.value === to.value;
+    btn.disabled = same || list.length === 0;
+    preview.textContent = same ? 'Escolha pessoas diferentes.'
+      : list.length ? `${list.length} ${list.length === 1 ? 'investimento' : 'investimentos'} (${formatCurrency(total)}) vão passar de ${label(from.value)} para ${label(to.value)}.`
+      : `Nenhum investimento em nome de ${label(from.value)}.`;
+  };
+  document.getElementById('btn-change-owner')?.addEventListener('click', () => {
+    if (!from || !to) return;
+    update();
+    openModalById('modal-change-owner');
+  });
+  from?.addEventListener('change', update);
+  to?.addEventListener('change', update);
+  btn?.addEventListener('click', () => {
+    const list = selected();
+    if (!list.length || from.value === to.value) return;
+    list.forEach((inv) => { inv.person = to.value; });
+    closeModalById('modal-change-owner');
+    showToast(`${list.length} ${list.length === 1 ? 'investimento passou' : 'investimentos passaram'} para ${label(to.value)}.`, 'success');
+    if (onChangeRef) onChangeRef(); else renderInvestmentsList(stateRef);
   });
 }
 

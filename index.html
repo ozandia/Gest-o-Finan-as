@@ -993,6 +993,7 @@
                   <option value="Ozi">👩 Ozi</option>
                   <option value="Ju">👩 Ju</option>
                 </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-change-owner"><i data-lucide="users"></i> <span>Trocar titular</span></button>
               </div>
             </div>
             <div class="card">
@@ -2089,6 +2090,42 @@
   </div>
 
   <!-- ==================== MODAL: DETALHES DO INVESTIMENTO ==================== -->
+  <!-- Trocar titular de vários investimentos -->
+  <div class="modal-backdrop" id="modal-change-owner" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 class="modal-title">Trocar titular dos investimentos</h3>
+          <p class="modal-subtitle">Passa todos os investimentos de uma pessoa para outra</p>
+        </div>
+        <button class="btn-close-modal" data-close-modal="modal-change-owner" aria-label="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-form">
+        <div class="form-group">
+          <label class="form-label" for="owner-from">Investimentos que estão em nome de</label>
+          <select id="owner-from" class="custom-select">
+            <option value="Ju">👩 Ju</option>
+            <option value="Ozi">👩 Ozi</option>
+            <option value="Ambos">👥 Ambas</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="owner-to">Passar para</label>
+          <select id="owner-to" class="custom-select">
+            <option value="Ozi">👩 Ozi</option>
+            <option value="Ju">👩 Ju</option>
+            <option value="Ambos">👥 Ambas</option>
+          </select>
+        </div>
+        <p class="text-muted" id="owner-preview" style="font-size: 0.85rem;"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-change-owner">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-owner">Trocar titular</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="modal-investment-detail" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
