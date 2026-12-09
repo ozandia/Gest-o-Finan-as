@@ -266,9 +266,11 @@ export function initProjections(state, onStateChange) {
   initMovementForm();
   initSimulationControls();
 
-  document.getElementById('inv-filter-person')?.addEventListener('change', (e) => {
-    setViewPerson(e.target.value);
-    if (onChangeRef) onChangeRef(); else renderInvestmentsList(stateRef);
+  document.querySelectorAll('#inv-filter-person .pill-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setViewPerson(btn.dataset.person);
+      if (onChangeRef) onChangeRef(); else renderInvestmentsList(stateRef);
+    });
   });
   initChangeOwner();
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -371,8 +373,8 @@ function viewState(state) {
 export function renderInvestmentsList(state, onStateChange) {
   stateRef = state;
   if (onStateChange) onChangeRef = onStateChange;
-  const personSelect = document.getElementById('inv-filter-person');
-  if (personSelect) personSelect.value = getViewPerson();
+  const view = getViewPerson();
+  document.querySelectorAll('#inv-filter-person .pill-btn').forEach((b) => b.classList.toggle('active', b.dataset.person === view));
   const vs = viewState(state);
   const p = computePortfolio(vs);
   const passive = computePassiveIncome(vs);
