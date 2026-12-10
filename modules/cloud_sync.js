@@ -3,6 +3,7 @@
  */
 
 import { authFetch, waitForUnlock, onAuthenticated } from './auth.js';
+import { withDefaultAccounts } from './storage.js';
 
 let isOnline = true;
 let isCloudAvailable = false;
@@ -125,7 +126,11 @@ export async function initCloudSync(appState, onStateChange) {
           appState.categories = cloudData.categories;
         }
         if (Array.isArray(cloudData.accounts) && cloudData.accounts.length > 0) {
-          appState.accounts = cloudData.accounts;
+          // Nuvem + contas criadas neste aparelho + contas padrão que faltarem (ex.: Banco do Brasil)
+          const cloudIds = new Set(cloudData.accounts.map(a => a.id));
+          const localOnly = (appState.accounts || []).filter(a => !cloudIds.has(a.id));
+          appState.accounts = withDefaultAccounts([...cloudData.accounts, ...localOnly]);
+          appState.accounts.filter(a => !cloudIds.has(a.id)).forEach(a => syncItemToCloud('save_account', a));
         }
         if (Array.isArray(cloudData.budgets)) {
           appState.budgets = cloudData.budgets;

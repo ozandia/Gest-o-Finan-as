@@ -399,7 +399,8 @@ export const DEFAULT_CATEGORIES = [
 export const DEFAULT_ACCOUNTS = [
   { id: 'acc_c6', name: 'C6 Bank', type: 'checking', initialBalance: 0.00, color: '#27272a' },
   { id: 'acc_mercadopago', name: 'Mercado Pago', type: 'checking', initialBalance: 0.00, color: '#0284c7' },
-  { id: 'acc_nubank', name: 'Nubank', type: 'checking', initialBalance: 0.00, color: '#8b5cf6' }
+  { id: 'acc_nubank', name: 'Nubank', type: 'checking', initialBalance: 0.00, color: '#8b5cf6' },
+  { id: 'acc_bb', name: 'Banco do Brasil', type: 'checking', initialBalance: 0.00, color: '#facc15' }
 ];
 
 export const DEFAULT_BUDGETS = [
@@ -438,6 +439,18 @@ export function generateDemoTransactions() {
 }
 
 // Funções de Inicialização e Persistência
+/** Garante as contas padrão que faltarem (ex.: Banco do Brasil), sem duplicar pelo nome */
+export function withDefaultAccounts(accounts) {
+  const list = Array.isArray(accounts) ? [...accounts] : [];
+  const normName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  DEFAULT_ACCOUNTS.forEach(def => {
+    const exists = list.some(a => a.id === def.id || normName(a.name) === normName(def.name) ||
+      (def.id === 'acc_bb' && /\bbb\b|banco do brasil/.test(normName(a.name))));
+    if (!exists) list.push({ ...def });
+  });
+  return list;
+}
+
 export function loadState() {
   const isBrowser = typeof localStorage !== 'undefined';
   
@@ -465,8 +478,9 @@ export function loadState() {
   
   let accounts = isBrowser && localStorage.getItem(STORAGE_KEYS.ACCOUNTS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.ACCOUNTS)) : null;
   if (!accounts || !accounts.some(a => a.id === 'acc_c6') || !accounts.some(a => a.id === 'acc_mercadopago')) {
-    accounts = DEFAULT_ACCOUNTS;
+    accounts = DEFAULT_ACCOUNTS.map(a => ({ ...a }));
   }
+  accounts = withDefaultAccounts(accounts);
 
   const budgets = isBrowser && localStorage.getItem(STORAGE_KEYS.BUDGETS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.BUDGETS)) : DEFAULT_BUDGETS;
   const goals = isBrowser && localStorage.getItem(STORAGE_KEYS.GOALS) ? JSON.parse(localStorage.getItem(STORAGE_KEYS.GOALS)) : DEFAULT_GOALS;
