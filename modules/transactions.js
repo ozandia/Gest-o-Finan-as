@@ -311,7 +311,9 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
     const numInstallments = cleanPaymentMethod === 'credit' ? (parseInt(installments, 10) || 1) : 1;
     const baseDate = new Date(date + 'T00:00:00');
     parts.forEach(([who, value]) => {
-      const instAmount = +(value / numInstallments).toFixed(2);
+      const perEach = formData.installmentMode === 'each';
+      const instAmount = perEach ? value : +(value / numInstallments).toFixed(2);
+      const lastAmount = perEach ? value : +(value - instAmount * (numInstallments - 1)).toFixed(2);
       for (let i = 0; i < numInstallments; i++) {
         const instDate = new Date(baseDate);
         instDate.setMonth(instDate.getMonth() + i);
@@ -320,7 +322,7 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
           type,
           person: who,
           desc: numInstallments > 1 ? `${finalDesc} (${i + 1}/${numInstallments})` : finalDesc,
-          amount: instAmount,
+          amount: i === numInstallments - 1 ? lastAmount : instAmount,
           categoryId,
           subcategory: cleanSubcat,
           accountId,
@@ -363,7 +365,9 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
     const numInstallments = (cleanPaymentMethod === 'credit' || !cleanPaymentMethod) ? (parseInt(installments, 10) || 1) : 1;
 
     if (numInstallments > 1 && type === 'expense') {
-      const installmentAmount = +(numAmount / numInstallments).toFixed(2);
+      const perEach = formData.installmentMode === 'each';
+      const installmentAmount = perEach ? numAmount : +(numAmount / numInstallments).toFixed(2);
+      const lastAmount = perEach ? numAmount : +(numAmount - installmentAmount * (numInstallments - 1)).toFixed(2);
       const baseDate = new Date(date + 'T00:00:00');
 
       for (let i = 0; i < numInstallments; i++) {
@@ -375,7 +379,7 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
           type,
           person: person || 'Ambos',
           desc: `${finalDesc} (${i + 1}/${numInstallments})`,
-          amount: installmentAmount,
+          amount: i === numInstallments - 1 ? lastAmount : installmentAmount,
           categoryId,
           subcategory: cleanSubcat,
           accountId,

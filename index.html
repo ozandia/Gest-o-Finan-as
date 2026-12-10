@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=4.3">
+  <link rel="stylesheet" href="styles.css?v=4.4">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -1317,16 +1317,38 @@
           <label for="tx-installments" class="form-label">Parcelamento no Cartão de Crédito</label>
           <select id="tx-installments" class="custom-select">
             <option value="1">1x À vista (sem parcelas)</option>
-            <option value="2">2x parcelas mensais</option>
-            <option value="3">3x parcelas mensais</option>
-            <option value="4">4x parcelas mensais</option>
-            <option value="5">5x parcelas mensais</option>
-            <option value="6">6x parcelas mensais</option>
-            <option value="10">10x parcelas mensais</option>
-            <option value="12">12x parcelas mensais</option>
-            <option value="18">18x parcelas mensais</option>
-            <option value="24">24x parcelas mensais</option>
+            <option value="2">2x</option>
+            <option value="3">3x</option>
+            <option value="4">4x</option>
+            <option value="5">5x</option>
+            <option value="6">6x</option>
+            <option value="7">7x</option>
+            <option value="8">8x</option>
+            <option value="9">9x</option>
+            <option value="10">10x</option>
+            <option value="11">11x</option>
+            <option value="12">12x</option>
+            <option value="13">13x</option>
+            <option value="14">14x</option>
+            <option value="15">15x</option>
+            <option value="16">16x</option>
+            <option value="17">17x</option>
+            <option value="18">18x</option>
+            <option value="19">19x</option>
+            <option value="20">20x</option>
+            <option value="21">21x</option>
+            <option value="22">22x</option>
+            <option value="23">23x</option>
+            <option value="24">24x</option>
           </select>
+          <div class="inst-mode hidden" id="tx-inst-mode">
+            <span class="inst-mode-label">O valor que digitei é:</span>
+            <div class="inst-mode-options">
+              <label class="inst-mode-opt"><input type="radio" name="tx-inst-mode" value="total" checked> <span>Total da compra</span></label>
+              <label class="inst-mode-opt"><input type="radio" name="tx-inst-mode" value="each"> <span>Valor de cada parcela</span></label>
+            </div>
+            <small class="inst-preview" id="tx-inst-preview"></small>
+          </div>
         </div>
 
         <div class="modal-footer">
