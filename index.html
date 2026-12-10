@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- CSS Customizado com Cache Busting -->
-  <link rel="stylesheet" href="styles.css?v=4.4">
+  <link rel="stylesheet" href="styles.css?v=4.5">
   <style>
     /* GARANTIA ABSOLUTA DE DÍGITOS E VALORES NA COR PRETA */
     #tx-amount,
@@ -272,6 +272,10 @@
               <button type="button" class="pill-btn" data-person="Ozi">Ozi</button>
               <button type="button" class="pill-btn" data-person="Ju">Ju</button>
             </div>
+            <button type="button" class="btn btn-outline btn-sm btn-month-summary" id="btn-month-summary">
+              <i data-lucide="clipboard-list"></i>
+              <span>Resumo do mês</span>
+            </button>
           </div>
           <!-- Cards de Métricas Principais (KPIs) -->
           <div class="kpi-grid kpi-grid-3">
@@ -317,6 +321,21 @@
               </div>
             </div>
 
+          </div>
+
+          <!-- Liberdade Financeira: quanto da vida os investimentos já pagam -->
+          <div class="card freedom-card" id="freedom-card">
+            <div class="freedom-head">
+              <div>
+                <h3 class="freedom-title">🌱 Liberdade Financeira</h3>
+                <span class="freedom-sub" id="freedom-month-label">Quanto das despesas a renda passiva já paga</span>
+              </div>
+              <div class="freedom-pct" id="freedom-pct">0%</div>
+            </div>
+            <div class="freedom-track"><div class="freedom-fill" id="freedom-fill" style="width:0%"></div></div>
+            <p class="freedom-text" id="freedom-text">Renda passiva R$ 0,00 ÷ despesas R$ 0,00</p>
+            <div class="freedom-bars" id="freedom-bars"></div>
+            <p class="freedom-foot" id="freedom-foot"></p>
           </div>
 
           <!-- Seção Especial: Receitas Discriminadas de Ju & Ozi (Salários e Diárias) -->
@@ -517,6 +536,10 @@
                   <button class="btn btn-outline" id="btn-export-csv" title="Exportar Extrato para Planilha CSV">
                     <i data-lucide="download"></i>
                     <span>Exportar CSV</span>
+                  </button>
+                  <button class="btn btn-outline" id="btn-export-xlsx-tx" title="Baixar tudo em planilha Excel">
+                    <i data-lucide="file-spreadsheet"></i>
+                    <span>Exportar Excel</span>
                   </button>
                   <button class="btn btn-danger" id="btn-clear-all-txs" title="Apagar todas as transações cadastradas">
                     <i data-lucide="trash-2"></i>
@@ -834,6 +857,22 @@
                 <h2 class="kpi-value money-value" id="kpi-next-month-invoice">R$ 0,00</h2>
                 <span class="kpi-badge">Estimativa para o próximo mês</span>
               </div>
+            </div>
+          </div>
+
+          <!-- Ciclo do cartão: fechamento e vencimento -->
+          <div class="card card-cycle-settings">
+            <div class="card-body card-cycle-row">
+              <div class="card-cycle-info">
+                <strong>💳 Ciclo do cartão</strong>
+                <span class="text-muted" id="card-cycle-status">Compras depois do fechamento entram na fatura do mês seguinte.</span>
+              </div>
+              <label class="card-cycle-field">Fecha dia
+                <input type="number" min="1" max="31" id="card-closing-day" class="form-input" inputmode="numeric">
+              </label>
+              <label class="card-cycle-field">Vence dia
+                <input type="number" min="1" max="31" id="card-due-day" class="form-input" inputmode="numeric">
+              </label>
             </div>
           </div>
 
@@ -1351,6 +1390,17 @@
           </div>
         </div>
 
+        <!-- Fatura do cartão em que a compra entra -->
+        <p class="card-cycle-hint hidden" id="tx-card-cycle-hint"></p>
+
+        <!-- Despesa fixa: repetir todo mês -->
+        <div class="form-group recurring-toggle-group hidden" id="group-tx-recurring">
+          <label class="split-toggle">
+            <input type="checkbox" id="tx-recurring">
+            <span>Repetir todo mês (conta fixa: aluguel, internet, assinatura)</span>
+          </label>
+        </div>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="btn-cancel-tx">Cancelar</button>
           <button type="submit" class="btn btn-primary" id="btn-save-tx">
@@ -1567,6 +1617,17 @@
             <ul class="security-devices" id="security-devices"></ul>
           </div>
           <div class="security-actions" id="security-actions"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-icon bg-success-soft text-success">
+            <i data-lucide="file-spreadsheet"></i>
+          </div>
+          <div class="settings-card-info">
+            <h4>Backup em Planilha (Excel)</h4>
+            <p>Baixa um arquivo .xlsx com lançamentos, resumo mensal, gastos por categoria, investimentos e contas fixas. Bom para guardar e para o IR.</p>
+          </div>
+          <button class="btn btn-outline" id="btn-export-xlsx">Exportar Excel</button>
         </div>
 
         <div class="settings-card">
@@ -1861,6 +1922,11 @@
           <input type="text" id="rec-desc" placeholder="Ex: Aluguel, Condomínio, Salário Ju, Internet (opcional)" class="form-input">
         </div>
 
+        <div class="form-group">
+          <label class="form-label">Categoria</label>
+          <select id="rec-category" class="custom-select"></select>
+        </div>
+
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label">Valor Previsto (R$)</label>
@@ -1904,6 +1970,25 @@
           <button type="submit" class="btn btn-primary">Salvar Conta Fixa</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESUMO DO MÊS ==================== -->
+  <div class="modal-backdrop" id="modal-month-summary" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 class="modal-title">📊 Resumo do mês</h3>
+          <p class="modal-subtitle" id="month-summary-sub">Como foi o mês</p>
+        </div>
+        <button class="btn-close-modal" id="btn-close-month-summary" aria-label="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <div class="month-summary-nav">
+        <button class="btn-icon" id="btn-summary-prev" title="Mês anterior"><i data-lucide="chevron-left"></i></button>
+        <strong id="month-summary-title">—</strong>
+        <button class="btn-icon" id="btn-summary-next" title="Próximo mês"><i data-lucide="chevron-right"></i></button>
+      </div>
+      <div class="month-summary-body" id="month-summary-body"></div>
     </div>
   </div>
 

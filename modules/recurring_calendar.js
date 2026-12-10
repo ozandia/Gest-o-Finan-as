@@ -264,7 +264,8 @@ function renderSelectedDayDetails(day, events, state, onStateChange) {
           desc: ev.desc,
           amount: ev.amount,
           person: ev.person || 'Ambos',
-          categoryId: ev.type === 'income' ? 'cat_salary_ju' : 'cat_housing',
+          categoryId: (state.recurring || []).find(r => r.id === ev.recId)?.categoryId || (ev.type === 'income' ? 'cat_salary_ju' : 'cat_housing'),
+          recurringId: ev.recId,
           accountId: ev.accountId || 'acc_c6',
           date: `${currentCalendarYear}-${monthStr}-${dayStr}`,
           status: 'paid'
@@ -299,7 +300,7 @@ function renderRecurringList(state, onStateChange) {
       <div class="recurring-item-card">
         <div class="rec-info">
           <strong>${rec.desc}</strong>
-          <span class="text-muted" style="font-size: 0.78rem;">Todo dia <strong>${rec.dueDay}</strong> • ${rec.person}</span>
+          <span class="text-muted" style="font-size: 0.78rem;">Todo dia <strong>${rec.dueDay}</strong> • ${rec.person}${state.categories.find(c => c.id === rec.categoryId) ? ` • ${state.categories.find(c => c.id === rec.categoryId).name}` : ''}</span>
         </div>
         <div class="rec-actions">
           <span class="font-mono font-bold ${isIncome ? 'text-success' : 'text-danger'}">${formatCurrency(rec.amount)}</span>
@@ -315,7 +316,7 @@ function renderRecurringList(state, onStateChange) {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-id');
       state.recurring = state.recurring.filter(r => r.id !== id);
-      showToast('Conta fixa removida!', 'success');
+      showToast('Conta fixa removida! Ela não será mais lançada nos próximos meses.', 'success');
       onStateChange();
     });
   });
@@ -335,8 +336,11 @@ function initRecurringForm(state, onStateChange) {
     const dueDay = parseInt(document.getElementById('rec-due-day').value, 10);
     const person = document.getElementById('rec-person').value;
     const accountId = document.getElementById('rec-account').value;
+    const categoryId = document.getElementById('rec-category')?.value || (type === 'income' ? 'cat_freelance' : 'cat_housing');
+    const catName = state.categories.find(c => c.id === categoryId)?.name || 'Conta fixa';
+    const finalDesc = desc || catName;
 
-    if (!desc || isNaN(amount) || amount <= 0 || isNaN(dueDay)) {
+    if ( isNaN(amount) || amount <= 0 || isNaN(dueDay)) {
       showToast('Preencha os campos obrigatórios corretamente.', 'error');
       return;
     }
@@ -345,16 +349,19 @@ function initRecurringForm(state, onStateChange) {
 
     state.recurring.push({
       id: generateId('rec'),
-      desc,
+      desc: finalDesc,
       amount,
       type,
       dueDay,
       person,
-      accountId
+      accountId,
+      categoryId,
+      startMonth: new Date().toISOString().slice(0, 7)
     });
 
     form.reset();
-    showToast(`Conta fixa "${desc}" cadastrada com sucesso!`, 'success');
+    document.getElementById('modal-recurring')?.classList.remove('active');
+    showToast(`Conta fixa "${finalDesc}" cadastrada! Ela entra sozinha todo mês como pendente.`, 'success', 5000);
     onStateChange();
   });
 }

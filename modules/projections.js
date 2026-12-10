@@ -1202,3 +1202,34 @@ function renderFreedomChart(initial, deposit, scenarios, target) {
     }
   });
 }
+
+/**
+ * Liberdade Financeira mês a mês: renda passiva ÷ despesas (sem aportes em investimentos).
+ * Respeita o filtro de pessoa (Ambas / Ozi / Ju).
+ */
+export function computeFreedomSeries(fullState, endMonth, count = 12) {
+  const state = viewState(fullState);
+  const [ey, em] = endMonth.split('-').map(Number);
+  const keys = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(ey, em - 1 - i, 1);
+    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const passive = Object.fromEntries(keys.map((k) => [k, 0]));
+  const expenses = Object.fromEntries(keys.map((k) => [k, 0]));
+  passiveIncomeEntries(state).forEach((e) => {
+    const k = monthKey(e.date);
+    if (k in passive) passive[k] += e.amount;
+  });
+  (state.transactions || []).forEach((tx) => {
+    if (tx.type !== 'expense' || tx.categoryId === INVEST_EXPENSE_CATEGORY) return;
+    const k = monthKey(tx.date);
+    if (k in expenses) expenses[k] += num(tx.amount);
+  });
+  return keys.map((k) => ({
+    key: k,
+    passive: passive[k],
+    expenses: expenses[k],
+    pct: expenses[k] > 0 ? (passive[k] / expenses[k]) * 100 : (passive[k] > 0 ? 100 : 0)
+  }));
+}
