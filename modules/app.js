@@ -25,7 +25,7 @@ import { initAIAdvisor } from './ai_advisor.js';
 import { initRecurringCalendar, renderCalendar } from './recurring_calendar.js';
 import { initInstallments, renderInvoicesView } from './installments.js';
 import { initProjections, renderInvestmentsList, openNewInvestmentModal } from './projections.js';
-import { initCloudSync } from './cloud_sync.js';
+import { initCloudSync, syncItemToCloud } from './cloud_sync.js';
 import { initAppLock } from './auth.js';
 import { initSecuritySettings } from './security_settings.js';
 import { initB3Import } from './import_b3.js';
@@ -483,6 +483,8 @@ function populateCategoryAndAccountDropdowns() {
   const depositAccSelect = document.getElementById('deposit-account');
   const importAccSelect = document.getElementById('import-default-account');
   const receiptAccSelect = document.getElementById('receipt-extracted-account');
+  const recAccSelect = document.getElementById('rec-account');
+  const instAccSelect = document.getElementById('inst-account');
 
   const accOptionsHtml = appState.accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
 
@@ -491,6 +493,8 @@ function populateCategoryAndAccountDropdowns() {
   if (depositAccSelect) depositAccSelect.innerHTML = accOptionsHtml;
   if (importAccSelect) importAccSelect.innerHTML = accOptionsHtml;
   if (receiptAccSelect) receiptAccSelect.innerHTML = accOptionsHtml;
+  if (recAccSelect) recAccSelect.innerHTML = accOptionsHtml;
+  if (instAccSelect) instAccSelect.innerHTML = accOptionsHtml;
 
   if (filterAccSelect) {
     filterAccSelect.innerHTML = `
@@ -1430,6 +1434,8 @@ function initFormListeners() {
       showToast('Nova conta cadastrada!', 'success');
     }
 
+    const savedAcc = id ? appState.accounts.find(a => a.id === id) : appState.accounts[appState.accounts.length - 1];
+    if (savedAcc) syncItemToCloud('save_account', savedAcc);
     populateCategoryAndAccountDropdowns();
     refreshAllViews();
     closeModal(document.getElementById('modal-account'));

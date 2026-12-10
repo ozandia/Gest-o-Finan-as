@@ -2,7 +2,8 @@ import { requireAuth } from '../lib/auth.js';
 export const DEFAULT_ACCOUNTS = [
   { id: 'acc_c6', name: 'C6 Bank', type: 'checking', initial_balance: 0.00, color: '#27272a' },
   { id: 'acc_mercadopago', name: 'Mercado Pago', type: 'checking', initial_balance: 0.00, color: '#0284c7' },
-  { id: 'acc_nubank', name: 'Nubank', type: 'checking', initial_balance: 0.00, color: '#8b5cf6' }
+  { id: 'acc_nubank', name: 'Nubank', type: 'checking', initial_balance: 0.00, color: '#8b5cf6' },
+  { id: 'acc_bb', name: 'Banco do Brasil', type: 'checking', initial_balance: 0.00, color: '#facc15' }
 ];
 
 export const DEFAULT_CATEGORIES = [
