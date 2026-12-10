@@ -23,7 +23,7 @@ let pendingImport = null;
 
 /* ============================== Leitura do arquivo ============================== */
 
-function loadSheetJS() {
+export function loadSheetJS() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');

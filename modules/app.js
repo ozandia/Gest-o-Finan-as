@@ -6,6 +6,10 @@
 
 import { loadState, saveState, exportTransactionsCSV, exportBackupJSON, generateDemoTransactions, clearAllTransactions, DEFAULT_CATEGORIES, DEFAULT_ACCOUNTS, DEFAULT_BUDGETS, DEFAULT_GOALS } from './storage.js';
 import { formatCurrency, formatDate, generateId, filterTransactionsByPeriod, showToast, monthKey, shiftMonthKey, monthKeyLabel, periodMonth } from './utils.js';
+import { getCardSettings, invoiceMonthFor } from './card_cycle.js';
+import { generateRecurringTransactions } from './recurring_auto.js';
+import { renderFreedomCard, initMonthSummary, maybeShowMonthlySummary } from './month_summary.js';
+import { exportWorkbook } from './export_xlsx.js';
 import { renderCashflowChart, renderCategoryChart } from './charts.js';
 import { renderTransactionsTable, saveTransactionFromForm } from './transactions.js';
 import { renderBudgetsView, renderDashboardBudgets } from './budgets.js';
@@ -66,8 +70,10 @@ function initApp() {
   initProjections(appState, () => refreshAllViews());
   initB3Import(() => appState, () => refreshAllViews());
   populateCategoryAndAccountDropdowns();
+  initMonthSummary(() => appState, () => periodMonth(document.getElementById('global-period-select')?.value || monthKey()));
 
   refreshAllViews();
+  setTimeout(() => maybeShowMonthlySummary(), 2500);
 
   // Inicializar Sincronização em Nuvem (Vercel Postgres)
   initCloudSync(appState, () => {
@@ -204,6 +210,7 @@ function initDashPersonFilter() {
  * Atualiza todos os dados, componentes e gráficos da aplicação
  */
 function refreshAllViews() {
+  generateRecurringTransactions(appState);
   saveState(appState);
   applyDashPersonUI();
   syncPeriodOptions();
@@ -219,6 +226,7 @@ function refreshAllViews() {
   // Gráficos (respeitam o filtro de pessoa da Visão Geral)
   renderCashflowChart(dashboardTxs(), currentCashflowRange);
   renderCategoryChart(periodTxs, appState.categories);
+  renderFreedomCard(appState, periodMonth(globalPeriod) || monthKey());
 
   // Views específicas
   renderTransactionsTable(appState, refreshAllViews, openEditTransactionModal);
@@ -713,6 +721,7 @@ function initModals() {
   const modalRecurring = document.getElementById('modal-recurring');
   document.getElementById('btn-open-new-recurring')?.addEventListener('click', () => {
     document.getElementById('form-new-recurring')?.reset();
+    fillRecurringCategories();
     openModal(modalRecurring);
   });
   document.getElementById('btn-close-recurring-modal')?.addEventListener('click', () => closeModal(modalRecurring));
@@ -801,6 +810,8 @@ function openNewTransactionModal() {
   setTypeTab('expense');
   setPersonChip('Ambos');
   resetSplit();
+  const recCb = document.getElementById('tx-recurring');
+  if (recCb) recCb.checked = false;
   const modeTotal = document.querySelector('input[name="tx-inst-mode"][value="total"]');
   if (modeTotal) modeTotal.checked = true;
   updateInstallmentPreview();
@@ -993,7 +1004,33 @@ function setPaymentMethodOptions(type) {
   sel.value = opts.some(([v]) => v === current) ? current : 'pix';
 }
 
+function updateCardCycleHint() {
+  const hint = document.getElementById('tx-card-cycle-hint');
+  const recGroup = document.getElementById('group-tx-recurring');
+  const type = document.querySelector('input[name="tx-type"]:checked')?.value || 'expense';
+  const pm = document.getElementById('tx-payment-method')?.value;
+  const date = document.getElementById('tx-date')?.value;
+  const isNew = !document.getElementById('tx-id')?.value;
+  const n = parseInt(document.getElementById('tx-installments')?.value, 10) || 1;
+  if (hint) {
+    const show = type === 'expense' && pm === 'credit' && !!date && isNew;
+    hint.classList.toggle('hidden', !show);
+    if (show) {
+      const { closingDay } = getCardSettings(appState);
+      const inv = invoiceMonthFor(date, closingDay);
+      hint.textContent = inv === date.slice(0, 7)
+        ? `💳 Entra na fatura de ${monthKeyLabel(inv)} (fecha dia ${closingDay}).`
+        : `💳 Compra depois do dia ${closingDay}: entra na fatura de ${monthKeyLabel(inv)}.`;
+    }
+  }
+  if (recGroup) {
+    const showRec = isNew && type !== 'transfer' && !(type === 'expense' && pm === 'credit' && n > 1);
+    recGroup.classList.toggle('hidden', !showRec);
+  }
+}
+
 function updateInstallmentPreview() {
+  updateCardCycleHint();
   const box = document.getElementById('tx-inst-mode');
   const group = document.getElementById('group-tx-installments');
   if (!box || !group) return;
@@ -1009,6 +1046,15 @@ function updateInstallmentPreview() {
   const each = mode === 'each' ? amount : amount / n;
   const total = mode === 'each' ? amount * n : amount;
   preview.textContent = `${n}x de ${formatCurrency(each)} = total ${formatCurrency(total)}`;
+}
+
+function fillRecurringCategories() {
+  const sel = document.getElementById('rec-category');
+  if (!sel) return;
+  const type = document.getElementById('rec-type')?.value || 'expense';
+  sel.innerHTML = appState.categories.filter(c => c.type === type)
+    .map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  if (type === 'expense' && appState.categories.some(c => c.id === 'cat_housing')) sel.value = 'cat_housing';
 }
 
 function setTypeTab(type) {
@@ -1176,7 +1222,7 @@ function initFormListeners() {
   });
 
   // Parcelamento: total da compra x valor de cada parcela
-  ['tx-installments', 'tx-amount', 'tx-split-ozi', 'tx-split-ju'].forEach(id => {
+  ['tx-installments', 'tx-amount', 'tx-split-ozi', 'tx-split-ju', 'tx-date'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', updateInstallmentPreview);
     document.getElementById(id)?.addEventListener('change', updateInstallmentPreview);
   });
@@ -1198,6 +1244,7 @@ function initFormListeners() {
 
   // Divisão de despesa entre Ozi e Ju
   initSplitControls();
+  document.getElementById('rec-type')?.addEventListener('change', fillRecurringCategories);
 
   // Garantia de Dígitos na cor PRETA para todos os campos monetários
   ['tx-amount', 'deposit-amount', 'budget-limit', 'receipt-extracted-amount', 'voice-interpreted-amount'].forEach(id => {
@@ -1239,6 +1286,7 @@ function initFormListeners() {
       status: document.getElementById('tx-status').value,
       installments: document.getElementById('tx-installments')?.value || '1',
       installmentMode: document.querySelector('input[name="tx-inst-mode"]:checked')?.value || 'total',
+      recurring: !document.getElementById('group-tx-recurring')?.classList.contains('hidden') && !!document.getElementById('tx-recurring')?.checked,
       split: getSplitValues()
     };
 
@@ -1412,6 +1460,9 @@ function initFormListeners() {
   });
 
   // Exportar CSV
+  ['btn-export-xlsx', 'btn-export-xlsx-tx'].forEach(id =>
+    document.getElementById(id)?.addEventListener('click', () => exportWorkbook(appState)));
+
   document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     exportTransactionsCSV(appState.transactions, appState.categories, appState.accounts);
     showToast('Download do extrato CSV iniciado!', 'success');

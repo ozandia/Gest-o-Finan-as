@@ -2,7 +2,8 @@
  * Gestão Financeira - Módulo de Compras Parceladas & Projeção de Faturas de Cartão
  */
 
-import { formatCurrency, formatDate, generateId, showToast } from './utils.js';
+import { formatCurrency, formatDate, generateId, showToast, shiftMonthKey } from './utils.js';
+import { getCardSettings, setCardSettings, currentInvoiceMonth, invoiceDates } from './card_cycle.js';
 
 export function initInstallments(state, onStateChange) {
   renderInvoicesView(state, onStateChange);
@@ -85,13 +86,33 @@ export function renderInvoicesView(state, onStateChange) {
   const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const keyOf = (y, mIdx) => `${y}-${String(mIdx + 1).padStart(2, '0')}`;
   const labelOf = key => { const [y, m] = key.split('-').map(Number); return `${monthNames[m - 1]}/${y}`; };
-  const currentKey = keyOf(now.getFullYear(), now.getMonth());
+  const cycle = getCardSettings(state);
+  const currentKey = currentInvoiceMonth(cycle.closingDay, now);
   const cardTxs = transactions.filter(isCardTx);
+  const shortDate = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+  // Campos de fechamento / vencimento
+  const closingInput = document.getElementById('card-closing-day');
+  const dueInput = document.getElementById('card-due-day');
+  if (closingInput && document.activeElement !== closingInput) closingInput.value = cycle.closingDay;
+  if (dueInput && document.activeElement !== dueInput) dueInput.value = cycle.dueDay;
+  [closingInput, dueInput].forEach(inp => {
+    if (!inp || inp.dataset.bound) return;
+    inp.dataset.bound = '1';
+    inp.addEventListener('change', () => {
+      setCardSettings(state, { closingDay: closingInput.value, dueDay: dueInput.value });
+      showToast('Ciclo do cartão atualizado!', 'success');
+      onStateChange();
+    });
+  });
+  const curDates = invoiceDates(currentKey, cycle);
+  const statusEl = document.getElementById('card-cycle-status');
+  if (statusEl) statusEl.textContent = `Fatura aberta: ${labelOf(currentKey)} · fecha ${shortDate(curDates.closing)} · vence ${shortDate(curDates.due)}. Compras depois do dia ${cycle.closingDay} entram na fatura seguinte.`;
 
   const projectedMonths = [];
   for (let m = 0; m < 6; m++) {
-    const d = new Date(now.getFullYear(), now.getMonth() + m, 1);
-    const key = keyOf(d.getFullYear(), d.getMonth());
+    const key = shiftMonthKey(currentKey, m);
+    const dates = invoiceDates(key, cycle);
     const monthTxs = cardTxs.filter(t => t.date.slice(0, 7) === key);
     const byAccount = {};
     monthTxs.forEach(t => { byAccount[t.accountId] = (byAccount[t.accountId] || 0) + Number(t.amount || 0); });
@@ -100,6 +121,7 @@ export function renderInvoicesView(state, onStateChange) {
       .sort((a, b) => b.amount - a.amount);
     projectedMonths.push({
       monthLabel: labelOf(key),
+      cycleLabel: `fecha ${shortDate(dates.closing)} · vence ${shortDate(dates.due)}`,
       isCurrent: m === 0,
       byAccount,
       items,
@@ -120,7 +142,7 @@ export function renderInvoicesView(state, onStateChange) {
       <div class="invoice-month-header">
         <div>
           <h4>${p.monthLabel}</h4>
-          <span class="text-muted" style="font-size: 0.75rem;">${p.isCurrent ? 'Fatura atual' : 'Projeção futura'} · ${p.items.length} ${p.items.length === 1 ? 'lançamento' : 'lançamentos'}</span>
+          <span class="text-muted" style="font-size: 0.75rem;">${p.isCurrent ? 'Fatura aberta' : 'Próxima'} · ${p.cycleLabel} · ${p.items.length} ${p.items.length === 1 ? 'lançamento' : 'lançamentos'}</span>
         </div>
         <span class="font-mono font-bold invoice-total-badge ${p.monthGrandTotal > 0 ? 'text-danger' : 'text-muted'}">
           ${formatCurrency(p.monthGrandTotal)}

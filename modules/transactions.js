@@ -2,7 +2,8 @@
  * Gestão Financeira - Módulo de Gerenciamento de Transações (CRUD, Filtros, Paginação)
  */
 
-import { formatCurrency, formatDate, generateId, showToast, matchesPeriod, getSelectedPeriod } from './utils.js';
+import { formatCurrency, formatDate, generateId, showToast, matchesPeriod, getSelectedPeriod, monthKeyLabel } from './utils.js';
+import { getCardSettings, installmentDates } from './card_cycle.js';
 import { AVATARS } from './avatars.js';
 
 let currentPage = 1;
@@ -295,53 +296,8 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
   const defaultDesc = cleanSubcat || catObj?.name || (type === 'transfer' ? 'Transferência entre Contas' : 'Lançamento');
   const finalDesc = (desc && desc.trim()) ? desc.trim() : defaultDesc;
 
-  // Despesa de Ambos com valor separado: vira um lançamento para cada pessoa
-  const split = formData.split;
-  if (split && type === 'expense' && (person || 'Ambos') === 'Ambos') {
-    const parts = [['Ozi', +(+split.Ozi || 0).toFixed(2)], ['Ju', +(+split.Ju || 0).toFixed(2)]]
-      .filter(([, v]) => v > 0);
-    if (!parts.length) {
-      showToast('Informe quanto Ozi e/ou Ju pagou.', 'error');
-      return false;
-    }
-    if (id) {
-      state.transactions = state.transactions.filter(t => t.id !== id);
-    }
-    const splitGroupId = generateId('split');
-    const numInstallments = cleanPaymentMethod === 'credit' ? (parseInt(installments, 10) || 1) : 1;
-    const baseDate = new Date(date + 'T00:00:00');
-    parts.forEach(([who, value]) => {
-      const perEach = formData.installmentMode === 'each';
-      const instAmount = perEach ? value : +(value / numInstallments).toFixed(2);
-      const lastAmount = perEach ? value : +(value - instAmount * (numInstallments - 1)).toFixed(2);
-      for (let i = 0; i < numInstallments; i++) {
-        const instDate = new Date(baseDate);
-        instDate.setMonth(instDate.getMonth() + i);
-        state.transactions.push({
-          id: generateId('tx'),
-          type,
-          person: who,
-          desc: numInstallments > 1 ? `${finalDesc} (${i + 1}/${numInstallments})` : finalDesc,
-          amount: i === numInstallments - 1 ? lastAmount : instAmount,
-          categoryId,
-          subcategory: cleanSubcat,
-          accountId,
-          destAccountId: null,
-          paymentMethod: cleanPaymentMethod,
-          date: instDate.toISOString().split('T')[0],
-          status: i === 0 ? status : 'pending',
-          splitGroupId
-        });
-      }
-    });
-    const resumo = parts.map(([who, v]) => `${who} ${formatCurrency(v)}`).join(' + ');
-    showToast(`Despesa dividida: ${resumo}`, 'success');
-    onStateChange();
-    return true;
-  }
-
-  if (id) {
-    // Edição de transação existente
+  // Edição de transação existente (um lançamento)
+  if (id && !(formData.split && type === 'expense' && (person || 'Ambos') === 'Ambos')) {
     const idx = state.transactions.findIndex(t => t.id === id);
     if (idx !== -1) {
       state.transactions[idx] = {
@@ -360,55 +316,103 @@ export function saveTransactionFromForm(formData, state, onStateChange) {
       };
       showToast('Transação atualizada com sucesso!', 'success');
     }
-  } else {
-    // Nova transação (com suporte a parcelamento no cartão de crédito)
-    const numInstallments = (cleanPaymentMethod === 'credit' || !cleanPaymentMethod) ? (parseInt(installments, 10) || 1) : 1;
+    onStateChange();
+    return true;
+  }
 
-    if (numInstallments > 1 && type === 'expense') {
-      const perEach = formData.installmentMode === 'each';
-      const installmentAmount = perEach ? numAmount : +(numAmount / numInstallments).toFixed(2);
-      const lastAmount = perEach ? numAmount : +(numAmount - installmentAmount * (numInstallments - 1)).toFixed(2);
-      const baseDate = new Date(date + 'T00:00:00');
+  // Quem paga quanto: despesa de Ambos com valor separado vira um lançamento para cada pessoa
+  let parts = [[person || 'Ambos', numAmount]];
+  let splitGroupId = null;
+  const split = formData.split;
+  if (split && type === 'expense' && (person || 'Ambos') === 'Ambos') {
+    parts = [['Ozi', +(+split.Ozi || 0).toFixed(2)], ['Ju', +(+split.Ju || 0).toFixed(2)]]
+      .filter(([, v]) => v > 0);
+    if (!parts.length) {
+      showToast('Informe quanto Ozi e/ou Ju pagou.', 'error');
+      return false;
+    }
+    splitGroupId = generateId('split');
+    if (id) state.transactions = state.transactions.filter(t => t.id !== id);
+  }
 
-      for (let i = 0; i < numInstallments; i++) {
-        const instDate = new Date(baseDate);
-        instDate.setMonth(instDate.getMonth() + i);
+  const isCredit = type === 'expense' && cleanPaymentMethod === 'credit';
+  const numInstallments = isCredit ? Math.max(1, parseInt(installments, 10) || 1) : 1;
+  const { closingDay } = getCardSettings(state);
+  const dates = installmentDates(date, numInstallments, isCredit, closingDay);
+  const perEach = formData.installmentMode === 'each';
+  const installmentGroupId = numInstallments > 1 ? generateId('inst_group') : null;
 
-        const newTx = {
-          id: generateId('tx'),
-          type,
-          person: person || 'Ambos',
-          desc: `${finalDesc} (${i + 1}/${numInstallments})`,
-          amount: i === numInstallments - 1 ? lastAmount : installmentAmount,
-          categoryId,
-          subcategory: cleanSubcat,
-          accountId,
-          paymentMethod: 'credit',
-          date: instDate.toISOString().split('T')[0],
-          status: i === 0 ? status : 'pending' // primeira parcela segue status, demais pendentes
-        };
-        state.transactions.push(newTx);
-      }
-      showToast(`${numInstallments} parcelas de ${formatCurrency(installmentAmount)} geradas com sucesso!`, 'success');
-    } else {
-      const newTx = {
+  // Despesa fixa: vira um modelo que se repete todo mês
+  let recurringId = null;
+  const makeRecurring = !!formData.recurring && type !== 'transfer' && numInstallments === 1;
+  if (makeRecurring) {
+    if (!Array.isArray(state.recurring)) state.recurring = [];
+    parts.forEach(([who, value]) => {
+      const rec = {
+        id: generateId('rec'),
+        desc: finalDesc,
+        amount: value,
+        type,
+        dueDay: Number(String(dates[0]).slice(8, 10)) || 1,
+        person: who,
+        accountId,
+        categoryId,
+        subcategory: cleanSubcat,
+        paymentMethod: cleanPaymentMethod,
+        startMonth: dates[0].slice(0, 7),
+        lastMonth: dates[0].slice(0, 7)
+      };
+      state.recurring.push(rec);
+      if (!recurringId) recurringId = {};
+      recurringId[who] = rec.id;
+    });
+  }
+
+  parts.forEach(([who, value]) => {
+    const instAmount = perEach ? value : +(value / numInstallments).toFixed(2);
+    const lastAmount = perEach ? value : +(value - instAmount * (numInstallments - 1)).toFixed(2);
+    dates.forEach((d, i) => {
+      const tx = {
         id: generateId('tx'),
         type,
-        person: person || 'Ambos',
-        desc: finalDesc,
-        amount: numAmount,
+        person: who,
+        desc: numInstallments > 1 ? `${finalDesc} (${i + 1}/${numInstallments})` : finalDesc,
+        amount: i === numInstallments - 1 ? lastAmount : instAmount,
         categoryId: type === 'transfer' ? 'cat_other' : categoryId,
         subcategory: cleanSubcat,
         accountId,
         destAccountId: type === 'transfer' ? destAccountId : null,
         paymentMethod: cleanPaymentMethod,
-        date,
-        status
+        date: d,
+        status: i === 0 ? status : 'pending'
       };
-      state.transactions.push(newTx);
-      showToast('Transação cadastrada com sucesso!', 'success');
-    }
+      if (isCredit && d !== date && i === 0) tx.purchaseDate = date;
+      if (installmentGroupId) {
+        tx.installmentGroupId = installmentGroupId;
+        tx.installmentIndex = i + 1;
+        tx.installmentTotal = numInstallments;
+      }
+      if (splitGroupId) tx.splitGroupId = splitGroupId;
+      if (recurringId?.[who]) tx.recurringId = recurringId[who];
+      state.transactions.push(tx);
+    });
+  });
+
+  const resumo = parts.length > 1 ? ` (${parts.map(([who, v]) => `${who} ${formatCurrency(v)}`).join(' + ')})` : '';
+  let msg;
+  if (numInstallments > 1) {
+    const first = perEach ? parts[0][1] : +(parts[0][1] / numInstallments).toFixed(2);
+    msg = `${numInstallments} parcelas${parts.length > 1 ? '' : ` de ${formatCurrency(first)}`} geradas${resumo}!`;
+  } else if (parts.length > 1) {
+    msg = `Despesa dividida:${resumo.replace(/[()]/g, '')}`;
+  } else {
+    msg = 'Transação cadastrada com sucesso!';
   }
+  if (isCredit && dates[0].slice(0, 7) !== String(date).slice(0, 7)) {
+    msg += ` Entrou na fatura de ${monthKeyLabel(dates[0].slice(0, 7))}.`;
+  }
+  if (makeRecurring) msg += ' Vai se repetir todo mês.';
+  showToast(msg, 'success', 5000);
 
   onStateChange();
   return true;
