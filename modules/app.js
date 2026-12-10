@@ -801,6 +801,9 @@ function openNewTransactionModal() {
   setTypeTab('expense');
   setPersonChip('Ambos');
   resetSplit();
+  const modeTotal = document.querySelector('input[name="tx-inst-mode"][value="total"]');
+  if (modeTotal) modeTotal.checked = true;
+  updateInstallmentPreview();
   updateSubcategoryDropdown('tx-category', 'tx-subcategory');
   openModal(document.getElementById('modal-transaction'));
 }
@@ -817,6 +820,7 @@ function openEditTransactionModal(tx) {
   document.getElementById('tx-account').value = tx.accountId;
 
   const payMethodSelect = document.getElementById('tx-payment-method');
+  setPaymentMethodOptions('all');
   if (payMethodSelect) payMethodSelect.value = tx.paymentMethod || (tx.type === 'transfer' ? 'transfer' : 'pix');
 
   setTypeTab(tx.type);
@@ -960,6 +964,53 @@ function getSplitValues() {
   };
 }
 
+const PAY_OPTIONS_EXPENSE = [
+  ['credit', '💳 Cartão'],
+  ['debit', '💳 Débito'],
+  ['pix', '⚡ Pix'],
+  ['cash', '💵 Dinheiro']
+];
+const PAY_OPTIONS_ALL = [
+  ['pix', '⚡ PIX'],
+  ['debit', '💳 Cartão de Débito'],
+  ['credit', '💳 Cartão de Crédito'],
+  ['cash', '💵 Dinheiro em Espécie'],
+  ['transfer', '🏦 Transferência / TED'],
+  ['boleto', '📄 Boleto Bancário']
+];
+
+function setPaymentMethodOptions(type) {
+  const sel = document.getElementById('tx-payment-method');
+  if (!sel) return;
+  const current = sel.value || 'pix';
+  const opts = (type === 'expense' ? PAY_OPTIONS_EXPENSE : PAY_OPTIONS_ALL).slice();
+  // Mantém um método antigo (ex.: boleto) ao editar um lançamento já existente
+  if (!opts.some(([v]) => v === current)) {
+    const old = PAY_OPTIONS_ALL.find(([v]) => v === current);
+    if (old && document.getElementById('tx-id')?.value) opts.push(old);
+  }
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  sel.value = opts.some(([v]) => v === current) ? current : 'pix';
+}
+
+function updateInstallmentPreview() {
+  const box = document.getElementById('tx-inst-mode');
+  const group = document.getElementById('group-tx-installments');
+  if (!box || !group) return;
+  const n = parseInt(document.getElementById('tx-installments')?.value, 10) || 1;
+  const show = n > 1 && !group.classList.contains('hidden');
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  const amount = parseFloat(document.getElementById('tx-amount')?.value) || 0;
+  const mode = document.querySelector('input[name="tx-inst-mode"]:checked')?.value || 'total';
+  const preview = document.getElementById('tx-inst-preview');
+  if (!preview) return;
+  if (!amount) { preview.textContent = ''; return; }
+  const each = mode === 'each' ? amount : amount / n;
+  const total = mode === 'each' ? amount * n : amount;
+  preview.textContent = `${n}x de ${formatCurrency(each)} = total ${formatCurrency(total)}`;
+}
+
 function setTypeTab(type) {
   const tabs = document.querySelectorAll('.type-tab');
   tabs.forEach(tab => {
@@ -978,6 +1029,17 @@ function setTypeTab(type) {
   const labelAccount = document.getElementById('label-tx-account');
   const currentPayMethod = document.getElementById('tx-payment-method')?.value || 'pix';
 
+  // Despesa: só Cartão / Débito / Pix / Dinheiro; sem conta e sem descrição
+  const isExpense = type === 'expense';
+  document.getElementById('group-tx-desc')?.classList.toggle('hidden', isExpense);
+  document.getElementById('group-tx-account')?.classList.toggle('hidden', isExpense);
+  const accSel = document.getElementById('tx-account');
+  if (accSel) {
+    accSel.required = !isExpense;
+    if (isExpense && !accSel.value && accSel.options.length) accSel.selectedIndex = 0;
+  }
+  setPaymentMethodOptions(type);
+
   if (isTransfer) {
     groupCategory?.classList.add('hidden');
     groupSubcategory?.classList.add('hidden');
@@ -995,6 +1057,7 @@ function setTypeTab(type) {
     if (groupInstallments) {
       groupInstallments.classList.toggle('hidden', !(type === 'expense' && currentPayMethod === 'credit'));
     }
+    updateInstallmentPreview();
 
     if (labelAccount) labelAccount.textContent = 'Conta / Cartão';
 
@@ -1109,7 +1172,15 @@ function initFormListeners() {
         document.getElementById('tx-installments').value = '1';
       }
     }
+    updateInstallmentPreview();
   });
+
+  // Parcelamento: total da compra x valor de cada parcela
+  ['tx-installments', 'tx-amount', 'tx-split-ozi', 'tx-split-ju'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateInstallmentPreview);
+    document.getElementById(id)?.addEventListener('change', updateInstallmentPreview);
+  });
+  document.querySelectorAll('input[name="tx-inst-mode"]').forEach(r => r.addEventListener('change', updateInstallmentPreview));
 
   // Listener de mudança de categoria no modal de compra parcelada
   document.getElementById('inst-category')?.addEventListener('change', () => {
@@ -1167,6 +1238,7 @@ function initFormListeners() {
       paymentMethod,
       status: document.getElementById('tx-status').value,
       installments: document.getElementById('tx-installments')?.value || '1',
+      installmentMode: document.querySelector('input[name="tx-inst-mode"]:checked')?.value || 'total',
       split: getSplitValues()
     };
 
